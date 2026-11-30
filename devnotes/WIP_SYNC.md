@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 중간 기록: 2026-11-30 (332차) -- carrot-ms `798e24b5..f1df3fa2` 신규 14건 점검, 전부 제외 확정, 체크포인트 `798e24b5` -> `f1df3fa2`
+
+- 점검 범위: carrot-ms(`happymaj11r/openpilot`) `798e24b5`(`798e24b5663a1fddc91f59b9120b0e24c90584b7`)..`f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`) 신규 14건(전부 ajouatom, 2026-11-26~29, `git rev-list --count` 14, `798e24b5`는 `f1df3fa2`의 조상). 점검 중과 스크립트 작성 때 HEAD가 `f1df3fa2`였고 이후 올라갔을 수 있다. carrot-ryu `3f57c50` 트리와 대조했다. 정적 분석, 일부 diff만 읽음(`950ecd31` 등 큰 변경은 변경 파일 목록과 함수·키 이름까지만), `git apply --check` 미실시, 실차 검증 미실시. 상세는 WIP.md 332cha.
+- 제외 14건: CAN-FD 전용 4건(`a0a65741`, `1a602b33`, `f4299fb2`, `950ecd31`), carrot-ryu에 바탕 코드 없음 6건(`58e8a66b` 빌드 중단 복구 보강, `0f8bee5b`·`a9b2841b` CarrotAssist, `06879321` 깜빡이 유지·TBT, `5ad8fdeb` Jetson 문구, `db73891a` Toyota ARS510), mph 사용자용 1건(`5c6a2eea`), Mapbox 요금 경고 문구 1건(`d9821b06`), Waze·Mapbox 공존 2건(`29976a30`과 테스트 후속 `f1df3fa2`, 불확실하나 제외: carrot-ryu에 `route_source`·`_external_route_connected`·`externalRouteActive`가 없어 그대로 못 넣고 `active_kisa_count` 분기가 이미 일부 구분함, 같이 쓰는지·증상 여부는 모름).
+- 사용자 결정: "전부 제외."를 14건 전부 제외 확정으로 해석했다. 이식 0건, carrot-ryu 반영 없음. 재검토 조건은 WIP.md 332cha 6항.
+- 체크포인트: `798e24b5` -> `f1df3fa2`. 다음 점검은 `git cat-file -t f1df3fa2`로 존재부터 확인하고 `f1df3fa2` 이후를 본다(carrot-ms는 재생성되므로).
+
 ## 중간 기록: 2026-11-25 (331차) -- carrot-ms `70d86946..798e24b5` 신규 1건 점검, carrot-ryu용으로 변형 이식(carrot-ryu `3f57c50`), 체크포인트 `70d86946` -> `798e24b5`
 
 - 점검 범위: carrot-ms(`happymaj11r/openpilot`) `70d86946`(`70d869461f23298ffee1026f6086c51c89790780`)..`798e24b5`(`798e24b5663a1fddc91f59b9120b0e24c90584b7`) 신규 1건(ajouatom, 2026-11-25, `git rev-list --count` 1). 점검 시작 때와 이 세션 확인 때 HEAD가 `798e24b5`였고 이후 올라갔을 수 있다. carrot-ryu `dbe6fa3` 트리와 대조했다. 정적 분석, `git apply --check`는 원본 패치를 파일별로만 했고, 실차·기기 검증 미실시. 상세는 WIP.md 331cha.

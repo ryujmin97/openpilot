@@ -1,5 +1,26 @@
 # WIP
 
+## 332cha (코드 변경 없음, carrot-ryu 3f57c50 그대로, carrot-ms 신규 14건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `798e24b5..f1df3fa2` 신규 14건 점검, 체크포인트 `798e24b5` -> `f1df3fa2`
+
+**배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)을 주고 "최신커밋분석"을 요청했다. 점검 결과(14건 전부 제외 제안, `29976a30`만 불확실로 표시)를 보고하자 사용자가 "전부 제외."라고 답했다. `29976a30`을 이식 후보로 남길지 묻는 질문을 포함한 보고였으므로 14건 전부 제외 확정으로 해석했다. 스크립트 종류는 사용자가 따로 말하지 않아 지침 기본값(PowerShell)으로 만들었다.
+
+**1. 4절 0단계.** 지침 문서(49,324바이트)를 브랜치 URL로 먼저 `curl`했고 그 뒤 `git ls-remote`로 note HEAD `3b23d24`(전체 SHA `3b23d24e88bbf12fda21cc4a598a796ce30a19cc`)를 얻어 SHA 고정본과 `cmp`로 같음을 확인했다(지침의 순서인 ls-remote 먼저와 반대). HANDOFF.md(331cha, 414,654바이트)는 SHA 고정본을 받아 앞부분 약 9,000바이트만 읽었고, WIP_SYNC.md는 상단 약 2,200자를 읽었다. 작업 중 carrot-ryu HEAD는 `3f57c5060744ab6c02d39c4752efda939a82a1fd`(`git ls-remote`)였다. WIP_SYNC.md를 `head -c`로 출력하다 UTF-8 경계가 잘려 출력이 거부된 일이 한 번 있었고 파이썬 슬라이스로 다시 읽었다.
+
+**2. 점검 범위와 방법.** carrot-ms(`happymaj11r/openpilot`) `798e24b5`(`798e24b5663a1fddc91f59b9120b0e24c90584b7`)..`f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`) 신규 14건(전부 ajouatom, 2026-11-26~29, `git rev-list --count` 14, `798e24b5`는 `f1df3fa2`의 조상). `api.github.com`은 쓰지 않고 blobless bare clone(`--filter=blob:none`)으로 조회했다. carrot-ryu `3f57c50` 트리와의 대조는 파일 존재는 `git cat-file -e`, 심볼은 파일 단위 `git show | grep`으로 했다. 점검 시작 때와 스크립트 작성 때 carrot-ms HEAD가 `f1df3fa2`였고 이후 올라갔을 수 있다.
+
+**3. 분류(전부 제외).**
+- CAN-FD 전용(제네시스 DH 2015는 비 CAN-FD): `a0a65741`(Drain persistent Hyundai CAN-FD steering backlog, `safety_hyundai_canfd.h`와 테스트), `1a602b33`(PR #589, `canfd_signals.py`·`rear_gap.py`가 carrot-ryu에 없음), `f4299fb2`(PR #590, CAN-FD 내비 프로파일 `CANFD_NAVI_PROFILE_093` 대체 프로토콜, `carrot_serv.py`는 `hda_section` 튜플 순서만 바뀜), `950ecd31`(PR #591, CAN-FD `CANFD_HDA_INFO_364`와 GV80 내비 곡률·분기 제어, `VehicleNaviCurve*` 키 등 추가).
+- carrot-ryu에 바탕 코드가 없음: `58e8a66b`(PR #588, 빌드 중단 복구 보강, carrot-ryu `launch_chffrplus.sh`에 `BUILD_MARKER`·`consume_rebuild_request`·`with_cache_guard`·`run_startup_command`·`show_startup_failure`·`SCONS_CACHE`·`REBUILD_REQUEST`가 0건), `0f8bee5b`(음성 갭 단계 명령, `assistant_speed.py`·`tools/carrot_assistant` 없음), `a9b2841b`(CarrotAssist 연속 주행 요청, `assistant_drive.py` 계열 없음), `06879321`(깜빡이 유지·TBT 조기 종료, `indicator_observer.py` 없음, Jetlink 테스트 중심), `5ad8fdeb`(Jetson 대기 문구, `jetlink_status.py` 없음), `db73891a`(Toyota ARS510 디코딩).
+- mph 사용자용: `5c6a2eea`(선택 단위 반영, `cruise.py`의 `_long_button_speed`와 웹 설정 단위 변환). 미터법의 길게 누르기 계산이 옛 식과 같은 값을 낸다는 것은 두 값(83과 80에서 가속 시 90)을 손으로 계산해 본 것이고 코드를 실행해 비교하지는 않았다. carrot-ryu `cruise.py`에 `_long_button_speed`가 있는지는 확인하지 않았다.
+- 문구만 추가: `d9821b06`(Mapbox 사용 요금 경고 문구, `navigation_map.js`가 carrot-ryu에 없고 이식하려면 번들 재생성이 필요한 표시 전용 변경).
+- 불확실하나 제외: `29976a30`(Allow Mapbox guidance alongside Waze speed information, 14 files +258/-9)과 그 테스트 후속 `f1df3fa2`(Use literal fixtures in navigation coexistence tests). Waze 속도 정보와 Mapbox 안내를 같이 쓸 때 경로 소유권을 분리한다(`externalRouteActive`·`_external_route_connected`·`route_source`·`navd.py`의 해당 조건). carrot-ryu에는 `route_source`·`_external_route_connected`·`externalRouteActive`가 없고 `navd.py`에 `activeCarrot` 조건이 없어 그대로 넣을 수 없다. carrot-ryu `carrot_serv.py`는 `active_kisa_count`로 `update_nav_instruction` 호출 조건(1400행 부근)과 `navInstructionCarrot` 송신 분기(1589행 부근), `nRoadLimitSpeed` 갱신(1294행 부근)에서 Waze를 이미 일부 구분한다. 사용자가 Waze와 Mapbox를 같이 쓰는지, 문제 증상이 있었는지는 모른다.
+
+**4. 사용자 결정.** "전부 제외."(점검 보고의 "14건 전부 제외로 확정하면 체크포인트를 `f1df3fa2`로 올리고 devnotes 스크립트를 만들겠다, `29976a30`을 따로 이식 후보로 남길까요"에 대한 답으로 해석). 이식 0건, carrot-ryu 반영 없음.
+
+**5. 하지 않은 것.** 정적 분석이고 일부 diff만 읽었다. 읽음: `58e8a66b`의 `launch_chffrplus.sh` diff 전체, `29976a30`의 `custom.capnp`·`carrot_man.py`·`carrot_serv.py`·`navd.py` diff, `5c6a2eea`의 `cruise.py`·`settings/index.js` diff, `f4299fb2`의 `carrot_serv.py` diff. 나머지는 변경 파일 목록(`git show --stat`)과 변경된 함수·키 이름까지만 봤다(`950ecd31`의 `carstate.py`는 hunk 머리글, `params_keys.h`와 `carrot_serv.py`는 추가된 키·함수 이름). `git apply --check`와 실차 검증은 미실시다. 코드 변경은 없다(carrot-ryu `3f57c50` 그대로).
+
+**6. 재검토 조건.** Waze와 Mapbox를 같이 쓰다 증상이 보이면 `29976a30`을 carrot-ryu용으로 줄여 다시 분석한다. CAN-FD 차량 지원(`a0a65741`·`1a602b33`·`f4299fb2`·`950ecd31`), 미국식 mph 사용(`5c6a2eea`), Mapbox 요금 경고 문구가 필요할 때(`d9821b06`), CarrotAssist·Jetlink·빌드 중단 복구 구조 도입(`58e8a66b`·`0f8bee5b`·`a9b2841b`·`06879321`·`5ad8fdeb`), Toyota ARS510 지원(`db73891a`)은 그때 다시 본다. 체크포인트는 `f1df3fa2`이고 다음 점검은 `git cat-file -t f1df3fa2`로 존재부터 확인한다(carrot-ms는 재생성되므로). 331cha의 열린 항목(`test_runtime_python_install.py` 원본 추가분 이식 여부, pyserial 설치 실패 시 안내 화면 한계, 328~330cha의 지도 확대 증상 재현 시 `CarrotNaviMapWide` 관찰·세로 전체 화면 지도 좌우 잘림·tall 경로 정리 여부)은 이 세션에서 건드리지 않았고 그대로 유효하다.
+
 ## 331cha (코드 변경 있음, carrot-ryu dbe6fa3 -> 3f57c50, carrot-ms 798e24b5를 carrot-ryu용으로 변형해 이식) (Claude, Claude Sonnet 5.5) - carrot-ms `70d86946..798e24b5` 신규 1건 점검, 체크포인트 `70d86946` -> `798e24b5`
 
 **배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)을 주고 "최신커밋분석"을 요청했다. 이 회차는 대화 두 개에 걸쳐 있다. 첫 대화에서 점검, 재분석, 이식 코드 작성, 스크립트 전달까지 했고, 두 번째 대화(이 기록을 쓴 세션)에서 사용자가 push 로그를 주어 반영을 GitHub에서 직접 확인하고 devnotes를 기록했다. 첫 대화의 내용은 사용자가 두 번째 대화에 붙여준 대화 기록을 근거로 적었고, 두 번째 대화에서 다시 실행해 확인한 것은 5항뿐이다.
