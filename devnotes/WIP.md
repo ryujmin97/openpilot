@@ -1,5 +1,23 @@
 # WIP
 
+## 333cha (코드 변경 없음, carrot-ryu 3f57c50 그대로, carrot-ms 신규 2건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `f1df3fa2..f459557` 신규 2건 점검, 체크포인트 `f1df3fa2` -> `f459557`
+
+**배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)만 주었고 "최신커밋분석"이라는 말은 이 대화에 없었다. 지침 4절 순서 뒤 2절에 따라 carrot-ms 신규 커밋 점검을 이어서 했다. 보고(2건 전부 제외 제안, 차선 패널을 C3 화면에 쓰고 싶은지와 스크립트 셸을 묻는 질문 포함)에 사용자가 "제외. 파워셀"이라고 답해 2건 전부 제외 확정과 PowerShell 스크립트 요청으로 해석했다.
+
+**1. 4절 0단계.** 지침 문서(v2)를 사용자가 준 브랜치 raw URL로 먼저 받은 뒤 `git ls-remote`로 note HEAD `43954dd`(전체 SHA `43954dd5317ab4b4fe38f678c1e0d2b47295b678`)를 얻어 SHA 고정본과 `cmp`로 같음을 확인했다(지침의 순서인 ls-remote 먼저와 반대). 이후 HANDOFF.md와 WIP_SYNC.md를 확인했다(읽은 범위는 기록하지 않았다). 이 기록을 쓰는 대화에서 note를 clone해 `43954dd`가 HEAD이고 직전 커밋(332cha)이 HANDOFF.md +5/-5, WIP.md +21/-0, WIP_SYNC.md +7/-0만 바꾼 것을 `git show --stat`으로 확인했다. 세 파일은 CRLF가 0줄이었다. carrot-ryu는 `git ls-remote`로 HEAD = `3f57c5060744ab6c02d39c4752efda939a82a1fd` 그대로였다.
+
+**2. 점검 범위.** carrot-ms(`happymaj11r/openpilot`) `f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`)..`f459557`(`f45955784295a725eea360c03cbfebea82256e7f`) 신규 2건(전부 ajouatom, 2026-12-01, `git rev-list --count` 2, `f1df3fa2`는 `f459557`의 조상). 점검 시작 때 HEAD가 `f459557`였고 이 기록을 쓰는 대화에서 `git ls-remote`로 다시 보아도 그대로였다. carrot-ryu `3f57c50` 트리와 파일 존재·심볼을 대조했다. 정적 분석이다.
+
+**3. 분류(전부 제외).**
+- `f459557`(Clarify PR592 local platform skips [skip ci]): `AGENTS.md` 한 줄 정정(검증 메모 문구). 동작 변경 없음.
+- `68ec646`(Render CJK navigation text and validated TMAP lane guidance): 온디바이스 HUD(`hud_renderer.py`)에 TMAP 차선 안내 패널을 추가하고 내비 문구 글꼴을 `_font_bold`에서 `_font_display`로 바꾼다. 테스트 +266줄. 제외 근거: (1) 원본 패치가 `hud_renderer.py`, 테스트 파일, `AGENTS.md` 모두 `git apply --check`에 실패했다(출력은 앞부분만 확인). carrot-ryu `_draw_turn_info_hud`는 우하단 475x400 박스를 쓰는 자체 레이아웃이라 원본과 많이 다르다. (2) 원본 패널은 하단 310px를 비워 두는 전제이고 carrot-ryu TBT 카드는 하단 여백 포함 410px를 차지해 그대로 넣으면 약 88px 겹칠 것으로 계산했다(코드를 읽고 계산한 값이며 화면으로 확인하지 못했다). (3) carrot-ryu에도 `CarrotNaviState.laneCurrent`(`turnInfo`, `available`, `etcInfo`) 경로는 있으나 값은 외부 내비 앱이 보내는 `lane_current` 스냅샷에서 오고, 이 차에서 앱이 차선 정보를 보내는지는 확인하지 못했다. 웹 오버레이에는 차선 표시(`drawLaneFallback`)가 이미 있다. (4) 원본 커밋 메시지가 Windows Raylib 미리보기만 확인했다고 밝혀 기기 검증이 없다. (5) 글꼴 교체는 효과가 조건부다. carrot-ryu는 그리기와 측정 모두 `font_fallback`을 거치고, 기기 UI 언어가 ko/zh/ja/th이면 `_font_bold`도 이미 한글 글꼴(`KaiGenGothicKR-Bold`)로 바뀐다. 따라서 언어가 영어일 때만 TBT·`신호과속`·도로명 한글이 깨질 수 있고 지금까지 깨짐 기록은 없다.
+
+**4. 사용자 결정.** "제외. 파워셀"(점검 보고의 "차선 패널을 C3 화면에 실제로 쓰고 싶은지"와 "devnotes 스크립트의 셸" 질문에 대한 답으로 해석). 이식 0건, carrot-ryu 반영 없음.
+
+**5. 하지 않은 것.** 정적 분석이다. `68ec646`은 diff 본문을 읽었고 carrot-ryu `3f57c50`의 `_draw_turn_info_hud`, `laneCurrent` 경로, `font_fallback`, `_font_display`를 대조했다. `f459557`은 한 줄 변경으로 보고했고 diff 확인 범위는 따로 기록하지 않았다. `git apply --check` 출력은 앞부분만 봤다. 88px 겹침은 계산값이고 화면 확인이 없다. 이 차에서 내비 앱이 차선 정보를 보내는지, 기기 UI 언어가 무엇인지는 모른다. 실차·기기 검증은 미실시이고 코드 변경은 없다(carrot-ryu `3f57c50` 그대로).
+
+**6. 재검토 조건.** 차선 패널을 C3 화면에 쓰고 싶어지면 웹 오버레이에서 차선이 현재 표시되는지부터 확인한 뒤, 위치를 carrot-ryu 카드 기준으로 다시 잡은 이식안을 만든다. 글꼴 교체만 따로 넣을지는 기기 UI 언어가 영어인지에 달려 있다. 체크포인트는 `f459557`이고 다음 점검은 `git cat-file -t f459557`로 존재부터 확인한다(carrot-ms는 재생성되므로). 332cha·331cha의 열린 항목(Waze·Mapbox 증상 시 `29976a30` 재분석, `test_runtime_python_install.py` 원본 추가분 이식 여부, pyserial 설치 실패 시 안내 화면 한계, 328~330cha의 지도 확대 증상 재현 시 `CarrotNaviMapWide` 관찰·세로 전체 화면 지도 좌우 잘림·tall 경로 정리 여부)은 이 세션에서 건드리지 않았고 그대로 유효하다.
+
 ## 332cha (코드 변경 없음, carrot-ryu 3f57c50 그대로, carrot-ms 신규 14건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `798e24b5..f1df3fa2` 신규 14건 점검, 체크포인트 `798e24b5` -> `f1df3fa2`
 
 **배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)을 주고 "최신커밋분석"을 요청했다. 점검 결과(14건 전부 제외 제안, `29976a30`만 불확실로 표시)를 보고하자 사용자가 "전부 제외."라고 답했다. `29976a30`을 이식 후보로 남길지 묻는 질문을 포함한 보고였으므로 14건 전부 제외 확정으로 해석했다. 스크립트 종류는 사용자가 따로 말하지 않아 지침 기본값(PowerShell)으로 만들었다.

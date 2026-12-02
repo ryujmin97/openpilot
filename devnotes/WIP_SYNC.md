@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-02 (333차) -- carrot-ms `f1df3fa2..f459557` 신규 2건 점검, 전부 제외 확정, 체크포인트 `f1df3fa2` -> `f459557`
+
+- 점검 범위: carrot-ms(`happymaj11r/openpilot`) `f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`)..`f459557`(`f45955784295a725eea360c03cbfebea82256e7f`) 신규 2건(전부 ajouatom, 2026-12-01, `git rev-list --count` 2, `f1df3fa2`는 `f459557`의 조상). 점검 시작 때와 스크립트 작성 때 HEAD가 `f459557`였고 이후 올라갔을 수 있다. carrot-ryu `3f57c50` 트리와 대조했다. 정적 분석, `git apply --check` 출력은 앞부분만 확인, 실차·기기 검증 미실시. 상세는 WIP.md 333cha.
+- 제외 2건: `f459557`(`AGENTS.md` 한 줄 정정, 동작 변경 없음), `68ec646`(온디바이스 HUD `hud_renderer.py`의 TMAP 차선 안내 패널 추가와 내비 문구 글꼴 `_font_bold` -> `_font_display` 교체, 테스트 +266줄. 원본 패치가 3개 파일에서 `git apply --check`에 실패, carrot-ryu `_draw_turn_info_hud`의 TBT 카드와 약 88px 겹칠 것으로 계산(코드 계산, 화면 확인 없음), 이 차에서 내비 앱이 차선 정보를 보내는지 모름, 원본도 Windows Raylib 미리보기만 확인, 글꼴 교체는 기기 UI 언어가 영어일 때만 효과).
+- 사용자 결정: "제외. 파워셀"을 2건 전부 제외 확정으로 해석했다. 이식 0건, carrot-ryu 반영 없음. 재검토 조건은 WIP.md 333cha 6항.
+- 체크포인트: `f1df3fa2` -> `f459557`. 다음 점검은 `git cat-file -t f459557`로 존재부터 확인하고 `f459557` 이후를 본다(carrot-ms는 재생성되므로).
+
 ## 중간 기록: 2026-11-30 (332차) -- carrot-ms `798e24b5..f1df3fa2` 신규 14건 점검, 전부 제외 확정, 체크포인트 `798e24b5` -> `f1df3fa2`
 
 - 점검 범위: carrot-ms(`happymaj11r/openpilot`) `798e24b5`(`798e24b5663a1fddc91f59b9120b0e24c90584b7`)..`f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`) 신규 14건(전부 ajouatom, 2026-11-26~29, `git rev-list --count` 14, `798e24b5`는 `f1df3fa2`의 조상). 점검 중과 스크립트 작성 때 HEAD가 `f1df3fa2`였고 이후 올라갔을 수 있다. carrot-ryu `3f57c50` 트리와 대조했다. 정적 분석, 일부 diff만 읽음(`950ecd31` 등 큰 변경은 변경 파일 목록과 함수·키 이름까지만), `git apply --check` 미실시, 실차 검증 미실시. 상세는 WIP.md 332cha.
