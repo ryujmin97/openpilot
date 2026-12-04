@@ -13,7 +13,7 @@ from openpilot.common.realtime import DT_CTRL
 from openpilot.common.constants import CV
 from opendbc.car.vehicle_model import VehicleModel
 from opendbc.car.interfaces import CarInterfaceBase
-from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature, get_lag_adjusted_curvature
+from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature, get_lag_adjusted_curvature, laneless_curvature_smooth_tau
 from openpilot.selfdrive.controls.lib.latcontrol import MIN_LATERAL_CONTROL_SPEED
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
@@ -33,6 +33,7 @@ def control_fixture():
         'MIN_LATERAL_CONTROL_SPEED': MIN_LATERAL_CONTROL_SPEED, 'LaneChangeState': log.LaneChangeState,
         'LaneChangeDirection': log.LaneChangeDirection, 'ACTUATOR_FIELDS': tuple(car.CarControl.Actuators.schema.fields),
         'clip_curvature': clip_curvature, 'get_lag_adjusted_curvature': get_lag_adjusted_curvature,
+        'laneless_curvature_smooth_tau': laneless_curvature_smooth_tau,
         'resolve_vehicle_model_steer_ratio': resolve_vehicle_model_steer_ratio,
         'lateral_vehicle_parameters': lateral_vehicle_parameters,
         'cloudlog': NS(error=lambda msg: pytest.fail(msg))}
@@ -141,3 +142,48 @@ def test_lane_tuning_reads_only_when_used_and_remains_live(active, lane, points)
     for key in ('LatSmoothSec', 'SteerActuatorDelay'):
       assert reads.count(key) == int(active and lane and points)
     assert 'SteerRatioRate' in reads and 'CustomSR' in reads
+
+
+def test_laneless_curvature_tau_is_baseline_above_30kph_and_in_real_turns():
+  base = 0.10
+  assert laneless_curvature_smooth_tau(30.0 / 3.6, 0.0, 0.0) == base
+  assert laneless_curvature_smooth_tau(16.0, 0.0, 0.0) == base
+  assert laneless_curvature_smooth_tau(3.0, 0.015, 0.0) == base  # real turn (target)
+  assert laneless_curvature_smooth_tau(3.0, 0.0, -0.015) == base  # real turn (previous output)
+  assert laneless_curvature_smooth_tau(3.0, 0.0, 0.0) == pytest.approx(0.26)  # straight at <= ~11 km/h
+  taus = [laneless_curvature_smooth_tau(v, 0.0, 0.0) for v in np.linspace(3.0, 30.0 / 3.6, 50)]
+  assert all(a >= b for a, b in zip(taus, taus[1:])) and all(0.10 <= t <= 0.26 for t in taus)
+
+
+def _one_step_curvature(vego, target, prev, lane_lines=False):
+  control, step = control_fixture()
+  control.lateral_startup.ready = True
+  control.lateral_started = True  # otherwise the first active step resets desired_curvature to the measured one
+  control.calibrated_pose = None
+  control.sm['carState'].vEgo = vego
+  control.sm['modelV2'].action.desiredCurvature = target
+  control.desired_curvature = prev
+  plan = control.sm['lateralPlan']
+  plan.useLaneLines = lane_lines
+  if lane_lines:
+    plan.psis = [0.] * 17
+    plan.curvatures = [target] * 17
+    plan.distances = list(range(17))
+  cc, _ = step()
+  assert cc.latActive
+  return control.desired_curvature
+
+
+@pytest.mark.parametrize('vego,target,tau', [(3.0, 0.004, 0.26), (16.0, 0.001, 0.10), (3.0, 0.02, 0.10)])
+def test_state_control_laneless_branch_uses_speed_dependent_tau(vego, target, tau):
+  # The production laneless branch (not just the helper) must apply the tau: one 100 Hz step from rest.
+  # Targets are small enough that clip_curvature's lateral-jerk rate limit does not bind.
+  alpha = 1 - math.exp(-DT_CTRL / tau)
+  assert _one_step_curvature(vego, target, 0.0) == pytest.approx(alpha * target, rel=1e-6)
+
+
+def test_state_control_lane_lines_branch_keeps_its_own_smoothing():
+  # LatSmoothSec=13 -> 0.13 s, unchanged by the laneless low-speed damping even at 3 m/s on a straight.
+  alpha = 1 - math.exp(-DT_CTRL / 0.13)
+  # (sign follows this fork's plan-curvature convention, so compare magnitudes; a 0.26 s tau would give 0.00015)
+  assert abs(_one_step_curvature(3.0, 0.004, 0.0, lane_lines=True)) == pytest.approx(alpha * 0.004, rel=1e-3)
