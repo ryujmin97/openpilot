@@ -1,5 +1,37 @@
 # WIP
 
+## 334cha (코드 변경 있음: carrot-ryu `3f57c50` -> `16afb814`, carrot-ms `4175dc6` 이식, 나머지 5건 제외) (Claude, Claude Sonnet 5.5) - carrot-ms `f459557..984d670f` 신규 6건 점검, laneless 저속 곡률 감쇠(`4175dc6`)를 carrot-ryu용으로 이식, 체크포인트 `f459557` -> `984d670f`
+
+**배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로)과 함께 앞 대화 사본("최신커밋분석" 보고, `4175dc6` 심층 분석, 사용자의 "이식하되 의도대로 적용될수 있도록 코팅해줘"("코팅"은 "코딩"의 오타로 해석했다), 한도로 중단된 도구 출력)을 붙이고 "이어서 계속"이라고 해 이어받았다. 이 대화에서 이식 스크립트를 만들어 전달했고, 사용자가 push 로그와 "기록"을 보내 이 기록을 쓴다. 셸은 지정이 없어 지침 0절 기본값인 PowerShell로 전달했다.
+
+**1. 4절 0단계.** 지침 v2를 브랜치 raw URL로 먼저 받은 뒤 `git ls-remote`로 note `af3eff5`(전체 SHA `af3eff5c7849d99dea1123082fb6d1750ae90840`)를 얻어 HANDOFF.md를 SHA 고정본으로 읽었다(지침의 ls-remote 먼저와 반대 순서, 두 본의 `cmp`는 하지 않았다). 지침 588줄, HANDOFF 333cha 시점.
+
+**2. 앞 대화 사본에만 있는 내용(이 세션에서 재실행·재확인하지 않음).** carrot-ms `f459557..984d670f` 신규 6건의 점검 결과와 `4175dc6` 심층 분석이다.
+- 6건: `4175dc6`(ssikssik, 30 km/h 미만 laneless 조향 흔들림 감쇠, 이식 후보), `1f4d3d4`(Mapbox 안내 enum 28과 안내 거리 상한, `selfdrive/navigation/`이 carrot-ryu에 없고 원인이 Jetson N16 Nav RL 모델), `94e933e`(ATC 우측 점선 차선 재판정과 시작 음성 안내, carrot-ryu `DesireHelper.update()`에 `atc_valid` 인자가 없고 `atc_gap.py`·`tbtRearInputsAvailable` 등이 없음), `984d670`(94e933e의 `atc_valid`를 `carrot_modeld.py`에 넘기는 후속, 단독 이식하면 `TypeError`로 읽음), `6d37c2c`(Tesla 테스트 파일뿐), `b647cf0`(CI 워크플로뿐).
+- `4175dc6` 심층 분석(합성 입력, 실제 로그 아님): 모델 쪽이 이미 `LatSmoothSec`(로그 initData 30, 0.30초)로 평활하므로 이 필터는 그 뒤에 직렬로 붙는다. 흔들림 감소는 가정한 잡음 모델(백색잡음 σ=0.003 1/m)에서 5~20 km/h 구간 10~17%, 0.2~0.5 Hz 흔들림은 진폭 4~19%만 줄고 추가 위상 지연은 120~150 ms였다. 이 차(C3, POPv2)에서 저속 좌우 흔들림이 관측된 기록은 devnotes에 없다. 앞 대화의 권고는 제외 유지(또는 로그로 정량화 후 결정)였고 사용자가 이식을 선택했다.
+
+**3. 이 세션에서 직접 확인한 것.** carrot-ms HEAD = `984d670f`(전체 SHA `984d670fefc9e50fad957234512f32363ce49ef8`, blobless fetch의 `git log`로 위 6건 제목 확인), 원본 `4175dc6`(전체 SHA `4175dc6a56c6c85f55a8a6270a5228e035137c36`, ssikssik, 2026-12-02 10:31:23 +0900, 3개 파일 +35/-4)의 메시지와 `controlsd.py`·`drive_helpers.py` 패치 전체. carrot-ryu `3f57c50`의 해당 줄(`controlsd.py` 196행 `smooth_value(model_v2.action.desiredCurvature, self.desired_curvature, 0.1)`, 줄 끝 공백 6개가 있는 `else:      `)과 테스트 픽스처.
+
+**4. 이식 내용(carrot-ryu `16afb814`, 파일 3개 +68/-3).**
+- `drive_helpers.py` +17: 원본 상수 4개와 `laneless_curvature_smooth_tau(v_ego, target_curvature, prev_curvature)`를 `clip_curvature` 바로 앞에 추가. 로직은 원본과 같고 주석의 "Jetson/big-model"을 "model"로 줄이고 이식 출처 한 줄을 붙였다. tau는 0.10초 기준에 속도 11 km/h 이하에서 +0.16초(30 km/h에서 0, 선형), 곡률이 0.006 이하이면 최대, 0.015 이상이면 0으로 돌아온다.
+- `controlsd.py` +4/-2: import 한 줄과 laneless 분기(`else:` 아래 한 줄)를 `target_curvature`/`laneless_tau`를 쓰는 세 줄로 교체. 차선 모드 분기(`LatSmoothSec`)와 `else:      ` 줄은 그대로다. 새 Params 키 없음.
+- `test_lateral_startup_control.py` +47/-1: 이 파일은 `state_control`을 ast로 읽어 실행하는 네임스페이스에 함수를 주입해야 한다(주입을 빼면 6건이 `NameError`로 실패함을 확인). 주입 한 줄과 신규 테스트 5건(헬퍼 경계 1, 실제 `state_control` laneless 분기 3(3 m/s 직진 0.26초, 16 m/s 0.10초, 곡률 0.02 0.10초), 차선 모드 분기가 자기 평활을 유지 1)을 추가했다.
+- 속도별 tau(직진): 5 km/h 0.26, 11 km/h 0.258, 15 km/h 0.225, 20 km/h 0.183, 25 km/h 0.142, 30 km/h 이상 0.10초. 15 km/h에서 곡률 0.01이면 0.169, 0.015 이상이면 0.10초.
+
+**5. 샌드박스 검증(정적 분석과 단위 테스트).** `pytest -o addopts="" --noconftest`와 저장소 밖 `params_pyx` 메모리 스텁(커밋 안 함)으로 `test_lateral_startup_control.py`와 `test_controlsd.py`를 돌렸다: 변경 전 46건, 변경 후 51건 통과. 변이: 배선을 `0.1` 고정으로 되돌리면 laneless 테스트 1건, 차선 모드 분기에도 tau를 적용하면 차선 모드 테스트 1건이 실패했다. 테스트를 쓰며 알게 된 것: 첫 활성 스텝은 `desired_curvature`를 측정 곡률로 재설정하므로(`lateral_started`) 픽스처에서 `lateral_started = True`로 두어야 하고, 16 m/s에서는 `clip_curvature`의 변화율 제한이 먼저 걸려 작은 목표값을 써야 하며, 차선 모드는 이 포크의 곡률 부호 규칙 때문에 부호가 반대라 크기로 비교한다(첫 실행 4건 실패는 구현이 아니라 이 테스트 가정이었다).
+
+**6. 반영 스크립트와 전달 전 검증.** `carrot-laneless-tau-v1.ps1`(PowerShell, BOM 있음, toolkit `replace_block_template.ps1`의 `Invoke-ReplaceBlock`·`Invoke-Git` 재사용, `git add`는 3개 경로만). 스크립트에서 앵커를 그대로 추출해 `3f57c50`의 SHA 고정 raw 원본에 적용: 전부 1회 매치, 결과 blob `875d170`·`9302c2f`·`52ac496`이 기대값과 일치. PowerShell 7.7.0 파서 오류 0건(후행 쉼표 대조군은 오류로 잡힘). 로컬 bare 저장소(`3f57c50` 기준)에 일반 체크아웃과 CRLF 체크아웃(`core.eol=crlf`, 체크아웃된 `controlsd.py`에 CR 371개 확인) 두 모드 모두 끝까지 통과, push된 blob과 numstat(4/2, 17/0, 47/1)이 같았다. Windows PowerShell 5.1 실제 실행은 아니다.
+
+**7. 직접 확인(GitHub, 사용자 push 뒤).** `git ls-remote`로 carrot-ryu HEAD = `16afb814`(전체 SHA `16afb814a2194826ccb76bbdb44cda69d51b40c4`), 부모 `3f57c50`, 2026-12-04 13:38:48 +0900. blobless fetch로 `git diff --numstat` 4/2, 17/0, 47/1, 세 파일 blob이 스크립트의 기대값과 같고 모드 100644, 트리 파일 수 5,472 그대로. SHA 고정 raw에서 세 파일 CR 0, `controlsd.py` 18행 import와 197행 `laneless_tau` 호출 확인, 세 파일 `py_compile` 통과. carrot-ryu-v4는 `2bb1e79` 그대로, 새 아카이브 없음. 사용자 push 로그(`16afb814`)와 같다.
+
+**8. 사용자 결정 해석.** `4175dc6` 이식은 "이식하되 의도대로 적용될수 있도록 코팅해줘"로 승인됐다. 나머지 5건(`1f4d3d4`, `94e933e`, `984d670`, `6d37c2c`, `b647cf0`) 제외는 이식 스크립트 전달 응답에서 "제외로 두었고 체크포인트를 `984d670f`로 전진시키는 것으로 정리했다, 확인 부탁"이라고 물은 뒤 사용자가 push 로그와 "기록"만 보내 확정으로 해석했다(명시적 "제외 확정" 문구는 없었다).
+
+**9. 한계(하지 않은 것).** 실차 검증 미실시. 기기에 설치된 커밋과 기기의 `UseLaneLineSpeed`·`LatSmoothSec` 현재값을 보지 못했다(10월 로그 initData의 `UseLaneLineSpeed` 0, `LatSmoothSec` 30이 마지막 관측). 이 변경은 laneless 분기에서만 작동하며 `lanefull_mode_enabled`가 참인 구간은 영향이 없다. 로그 재생과 저속 직진 흔들림의 정량화는 하지 않았다. 94e933e 등 5건의 diff 본문과 `git apply --check`는 이 세션에서 하지 않았다(앞 대화 사본의 분석).
+
+**10. 재검토·원복 조건.** 이 차에서 저속 직진 흔들림이 관측되면 로그로 정량화한다. 반대로 30 km/h 미만 커브 진입이 늦거나 반응이 무디다고 느껴지면 `16afb814`를 `git revert`로 되돌리는 것이 가장 작다(새 파일·키 없음). 기기는 carrot-ryu를 받은 뒤 controlsd가 다시 떠야 적용된다.
+
+**11. 정정/사고.** 0단계 조회 순서가 지침과 반대였다. 테스트 첫 실행 4건 실패는 위 5항의 테스트 가정 오류였다(수정 후 통과). 점검 출력 중 한 번 `cut -c`/`tail -c`가 UTF-8 경계에서 깨져 검증 출력이 사라져 Python으로 다시 확인했다(결과에 영향 없음).
+
 ## 333cha (코드 변경 없음, carrot-ryu 3f57c50 그대로, carrot-ms 신규 2건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `f1df3fa2..f459557` 신규 2건 점검, 체크포인트 `f1df3fa2` -> `f459557`
 
 **배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)만 주었고 "최신커밋분석"이라는 말은 이 대화에 없었다. 지침 4절 순서 뒤 2절에 따라 carrot-ms 신규 커밋 점검을 이어서 했다. 보고(2건 전부 제외 제안, 차선 패널을 C3 화면에 쓰고 싶은지와 스크립트 셸을 묻는 질문 포함)에 사용자가 "제외. 파워셀"이라고 답해 2건 전부 제외 확정과 PowerShell 스크립트 요청으로 해석했다.

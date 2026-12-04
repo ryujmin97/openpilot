@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-04 (334차) -- carrot-ms `f459557..984d670f` 신규 6건 점검, `4175dc6` 이식(carrot-ryu `16afb814`), 나머지 5건 제외, 체크포인트 `f459557` -> `984d670f`
+
+- 점검 범위: carrot-ms(`happymaj11r/openpilot`) `f459557`(`f45955784295a725eea360c03cbfebea82256e7f`)..`984d670f`(`984d670fefc9e50fad957234512f32363ce49ef8`) 신규 6건. 점검 결과는 앞 대화 사본의 것이고 이 세션에서는 HEAD, 6건 제목, `4175dc6` 원본 패치(`controlsd.py`·`drive_helpers.py`)만 직접 확인했다. 점검 때 HEAD가 `984d670f`였고 이후 올라갔을 수 있다. 정적 분석, 실차 검증 미실시. 상세는 WIP.md 334cha.
+- 이식 1건: `4175dc6`(ssikssik, 2026-12-02, laneless 곡률 LPF tau를 30 km/h 미만 직진·완만 곡률에서 0.10초에서 최대 0.26초로 올림) -> carrot-ryu `16afb814`(부모 `3f57c50`, 3개 파일 +68/-3: `drive_helpers.py` +17, `controlsd.py` +4/-2, `test_lateral_startup_control.py` +47/-1). 원본 헬퍼를 그대로 가져오고 laneless 분기에만 연결, 차선 모드 분기는 그대로, 테스트 5건과 픽스처 네임스페이스 주입 추가(샌드박스 46 -> 51건 통과). 원본 패치는 `drive_helpers.py`만 `git apply --check`를 통과했고(앞 대화) 나머지는 carrot-ryu용으로 다시 만들었다. 새 Params 키 없음. 사용자 승인: "이식하되 의도대로 적용될수 있도록 코팅해줘".
+- 제외 5건: `1f4d3d4`(Mapbox 안내 enum 28과 안내 거리 상한, `selfdrive/navigation/` 없음, Jetson N16 Nav RL 모델 원인), `94e933e`(ATC 우측 점선 차선 재판정과 시작 음성 안내, `DesireHelper.update()`에 `atc_valid` 인자 없음, `atc_gap.py`·`tbtRearInputsAvailable` 등 없음), `984d670`(94e933e의 `atc_valid`를 `carrot_modeld.py`에 넘기는 후속, 단독 이식 시 `TypeError`로 읽음, 코드 읽기), `6d37c2c`(Tesla 테스트 파일뿐), `b647cf0`(CI 워크플로뿐). 제외 확정은 "기록"을 확정으로 해석했다(WIP.md 334cha 8항).
+- 체크포인트: `f459557` -> `984d670f`. 다음 점검은 `git cat-file -t 984d670f`로 존재부터 확인하고 `984d670f` 이후를 본다(carrot-ms는 재생성되므로).
+
 ## 중간 기록: 2026-12-02 (333차) -- carrot-ms `f1df3fa2..f459557` 신규 2건 점검, 전부 제외 확정, 체크포인트 `f1df3fa2` -> `f459557`
 
 - 점검 범위: carrot-ms(`happymaj11r/openpilot`) `f1df3fa2`(`f1df3fa2ca9b8073449ec1970e8f40d724d327e4`)..`f459557`(`f45955784295a725eea360c03cbfebea82256e7f`) 신규 2건(전부 ajouatom, 2026-12-01, `git rev-list --count` 2, `f1df3fa2`는 `f459557`의 조상). 점검 시작 때와 스크립트 작성 때 HEAD가 `f459557`였고 이후 올라갔을 수 있다. carrot-ryu `3f57c50` 트리와 대조했다. 정적 분석, `git apply --check` 출력은 앞부분만 확인, 실차·기기 검증 미실시. 상세는 WIP.md 333cha.
