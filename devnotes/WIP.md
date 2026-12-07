@@ -1,5 +1,34 @@
 # WIP
 
+## 335cha (코드 변경 없음, 기록 전용: carrot-ryu `16afb814` -> `44cab899`는 이전 대화가 반영한 ATC 차선 변경 시작 음성 안내) (Claude, Claude Sonnet 5.5) - HANDOFF와 어긋난 HEAD `44cab899`를 GitHub에서 직접 확인해 기록, 체크포인트 `984d670f` 유지
+
+**배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로)과 push 로그(`16afb814..44cab899  carrot-ryu -> carrot-ryu`, `PUSH OK`, `44cab89917ff0c9c01e9c639f870321fb25063ca`)만 붙여 이어받았다. 지침 확인과 괴리 보고 뒤 사용자가 "기록"이라고 요청했다. 이 커밋을 만든 대화의 요청 원문, 사용자 승인 문구, 반영 스크립트, 전달 전 검증 결과는 이 대화에서 보지 못했다. 이 대화는 코드를 만들거나 고치지 않았다. 셸은 지정이 없어 지침 0절 기본값 PowerShell로 devnotes 스크립트를 전달했다.
+
+**1. 4절 0단계.** 브랜치 raw URL본을 먼저 받은 뒤 `git ls-remote`로 note `630e08a`(전체 SHA `630e08ad3626d05497ec6a96f16c16d35c555e50`)를 얻어 SHA 고정본을 받았다(지침의 ls-remote 먼저와 반대 순서, 두 본 `cmp` 일치, 49,324바이트, 588줄). `630e08a`는 334cha devnotes 반영본이다(`git log`로 메시지와 부모 `af3eff5`, 변경 파일 3개 확인). HANDOFF.md는 334cha 시점이다.
+
+**2. 16절 괴리.** HANDOFF의 carrot-ryu HEAD는 `16afb814`(334cha)였고 `git ls-remote`의 실제 HEAD는 `44cab899`였다. 이 커밋은 devnotes에 기록이 없었다.
+
+**3. 직접 확인한 것(GitHub, `git fetch --depth 4 --filter=blob:none`).**
+- `44cab899`(전체 SHA `44cab89917ff0c9c01e9c639f870321fb25063ca`), 부모 `16afb814a2194826ccb76bbdb44cda69d51b40c4`, 작성자 ryujmin97, 2026-12-07 11:21:08 KST, 메시지 `selfdrived: announce ATC lane cue at actual lane change start (port of carrot-ms update_atc_events, no atcTurn fields)`. 사용자 push 로그의 부모·SHA와 일치.
+- 변경 파일 2개: `openpilot/selfdrive/selfdrived/selfdrived.py` +30/-11(모드 100755 유지, blob `3e4126b` -> `8a372e3`), 신규 `openpilot/selfdrive/selfdrived/tests/test_atc_lane_audio.py` +111(모드 100644, blob `28c0df8`).
+- 두 파일 새 blob이 `py_compile`을 통과했고(샌드박스 python3) BOM 없음, CR 0이다. `selfdrived.py` diff 본문 전체를 읽었다. 신규 테스트 파일 본문은 읽지 않았다.
+
+**4. 동작 내용(diff 읽기, 정적 분석).**
+- `SelfdriveD.__init__`에 `self.atc_lane_change_state_last = None`이 추가됐다.
+- `step()`의 기존 ATC 블록(`carrotMan.atcType`이 바뀔 때 "prepare -> fork"이면 `audioLaneChange`, "turn"으로 바뀌면 `audioTurn`)이 `self.update_atc_events()` 호출로 바뀌었고, 이 메서드는 `process_alerts()` 뒤에 새로 정의됐다.
+- `update_atc_events()`: `modelV2`가 alive·valid가 아니면 직전 상태를 None으로 지운다. `modelV2`가 갱신된 프레임에서 `laneChangeState`가 `laneChangeStarting`이고 직전 상태가 `off` 또는 `preLaneChange`이며 `carrotMan`이 alive·valid이면, `str(meta.laneChangeDirection)`(left/right)과 `atcType`에서 ` prepare`를 뗀 값이 `fork|atc|turn <방향>` 중 하나일 때 `audioLaneChange`를 한 번 낸다. 방향은 cereal enum 값을 정수 키로 찾으면 해시가 달라 놓치므로 문자열로 바꿔 쓴다(코드 주석).
+- 이전에 "prepare -> fork" 전환 때 나던 `audioLaneChange`는 이 분기를 `pass`로 바꿔 없앴다. `audioTurn`(fork -> turn) 조건은 그대로다.
+- 결과(읽은 범위): ATC 차선 변경 안내음이 내비 단계 전환 시점이 아니라 모델이 실제 차선 변경을 시작하는 프레임에 한 번 난다.
+
+**5. carrot-ms와의 관계(코드 내용 대조, 추정).** 커밋 메시지는 "port of carrot-ms update_atc_events"라고만 적고 어느 carrot-ms 커밋인지는 적지 않았다. 이 대화에서 carrot-ms(HEAD `47fb737`, 2026-12-06)를 depth 80 blobless fetch로 읽어 대조했다.
+- `94e933e`(ajouatom, 2026-12-02, `Recheck safe dashed ATC lanes and announce actual starts`)가 `selfdrived.py`와 `tests/test_atc_lane_audio.py`(+102)를 바꾼다.
+- `e50ac71`(ajouatom, 2026-12-05, `Restore ordinary dashed ATC repeats and real-message lane audio`)의 `selfdrived.py` diff는 `direction = str(meta.laneChangeDirection)`와 `direction in ('left', 'right')`로 바꾸는 것이고, carrot-ryu 코드와 같은 줄이다.
+- 그래서 이 이식은 두 커밋의 `selfdrived.py`·`test_atc_lane_audio.py` 부분에 해당하는 것으로 읽힌다. 줄 단위 전체 대조와 `git apply --check`는 하지 않았다. 같은 커밋들이 건드리는 `desire_helper.py`(ATC 점선 차선 재판정, `atc_valid`)와 `984d670`(`carrot_modeld.py`)은 이 커밋의 파일 목록 2개에 없다.
+
+**6. 기록 정정.** 334cha(WIP.md 334cha, WIP_SYNC.md 334차)는 `94e933e`를 통째로 제외로 확정했다. 그 중 `selfdrived.py`의 시작 시점 음성 안내와 테스트 부분은 이후 carrot-ryu에 들어갔다(`44cab899`). 334차 제외 사유(`DesireHelper.update()`에 `atc_valid` 인자 없음)는 `desire_helper.py` 쪽에 대한 것이고 그 부분은 여전히 미이식으로 읽는다. 334차 분류와 체크포인트 `984d670f`는 고치지 않았다(이 대화에 사용자 결정이 없다). carrot-ms는 `984d670f` 이후 `git rev-list --count 984d670f..HEAD`가 8이다(depth 80 fetch, HEAD `47fb737`). 이 중 `e50ac71`만 읽었고 나머지 7건은 점검하지 않았다.
+
+**7. 하지 않은 것.** `test_atc_lane_audio.py`와 기존 `selfdrived` 테스트 실행, 신규 테스트 파일 본문 읽기, `94e933e`·`e50ac71` 전체 diff와 줄 단위 대조, `git apply --check`, carrot-ryu에서 ATC 차선 변경이 `laneChangeStarting`에 들어가는 경로와 `atcType` 값 문자열(`fork left` 등)이 실제로 맞는지 읽기, 일반 차선 변경 이벤트(`Handle lane change` 블록)와의 중복 확인, 기기 설치 커밋 확인, 이 이식의 사용자 승인 확인, 실차 검증. 정정/사고: 0단계 조회 순서가 지침과 반대였다(`cmp`는 했다). 실차 검증: 미실시.
+
 ## 334cha (코드 변경 있음: carrot-ryu `3f57c50` -> `16afb814`, carrot-ms `4175dc6` 이식, 나머지 5건 제외) (Claude, Claude Sonnet 5.5) - carrot-ms `f459557..984d670f` 신규 6건 점검, laneless 저속 곡률 감쇠(`4175dc6`)를 carrot-ryu용으로 이식, 체크포인트 `f459557` -> `984d670f`
 
 **배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로)과 함께 앞 대화 사본("최신커밋분석" 보고, `4175dc6` 심층 분석, 사용자의 "이식하되 의도대로 적용될수 있도록 코팅해줘"("코팅"은 "코딩"의 오타로 해석했다), 한도로 중단된 도구 출력)을 붙이고 "이어서 계속"이라고 해 이어받았다. 이 대화에서 이식 스크립트를 만들어 전달했고, 사용자가 push 로그와 "기록"을 보내 이 기록을 쓴다. 셸은 지정이 없어 지침 0절 기본값인 PowerShell로 전달했다.

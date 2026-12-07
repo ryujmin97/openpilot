@@ -1,5 +1,13 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-07 (335차) -- 점검 없음, carrot-ryu `44cab899`(ATC 차선 변경 시작 음성 안내) 사후 기록, 334차 `94e933e` 제외 기록 정정 메모, 체크포인트 `984d670f` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `44cab899`(부모 `16afb814`, `selfdrived.py` +30/-11, 신규 `test_atc_lane_audio.py` +111, 메시지 `selfdrived: announce ATC lane cue at actual lane change start (port of carrot-ms update_atc_events, no atcTurn fields)`)는 이전 대화가 반영한 코드이고 이 대화는 GitHub에서 확인만 했다. 정적 분석, 실차 검증 미실시. 상세는 WIP.md 335cha.
+- 대응 관계(코드 내용 대조, 추정): carrot-ms `94e933e`(ajouatom, 2026-12-02)의 `selfdrived.py`·`test_atc_lane_audio.py` 변경과 `e50ac71`(ajouatom, 2026-12-05)의 `selfdrived.py` 변경(`str(meta.laneChangeDirection)`)이 carrot-ryu 코드와 같은 줄이다. 어느 커밋을 기준으로 했는지와 사용자 승인은 이 대화에서 확인하지 못했다. `94e933e`의 `desire_helper.py`(ATC 점선 차선 재판정, `atc_valid`)와 `984d670`(`carrot_modeld.py`)은 이 커밋의 파일 목록에 없다.
+- 334차 정정 메모: 위 334차 항목은 `94e933e`를 통째로 제외로 적었다. 그 중 `selfdrived.py`의 실제 시작 시점 음성 안내와 테스트 부분은 이후 carrot-ryu에 들어갔다(`44cab899`). 334차의 제외 사유는 `desire_helper.py` 쪽(`atc_valid` 없음)에 대한 것이고 그 부분은 여전히 미이식으로 읽는다. 334차 분류와 체크포인트는 고치지 않았다(사용자 결정 없음).
+- 미점검: carrot-ms `984d670f` 이후 8건(`git rev-list --count 984d670f..HEAD`, depth 80 blobless fetch, HEAD `47fb737`, 2026-12-06). 이 중 `e50ac71`만 selfdrived diff를 읽었고 나머지 7건은 점검하지 않았다.
+- 체크포인트: `984d670f` 그대로. 다음 점검은 `git cat-file -t 984d670f`로 존재부터 확인하고 `984d670f` 이후를 본다(carrot-ms는 재생성되므로).
+
 ## 중간 기록: 2026-12-04 (334차) -- carrot-ms `f459557..984d670f` 신규 6건 점검, `4175dc6` 이식(carrot-ryu `16afb814`), 나머지 5건 제외, 체크포인트 `f459557` -> `984d670f`
 
 - 점검 범위: carrot-ms(`happymaj11r/openpilot`) `f459557`(`f45955784295a725eea360c03cbfebea82256e7f`)..`984d670f`(`984d670fefc9e50fad957234512f32363ce49ef8`) 신규 6건. 점검 결과는 앞 대화 사본의 것이고 이 세션에서는 HEAD, 6건 제목, `4175dc6` 원본 패치(`controlsd.py`·`drive_helpers.py`)만 직접 확인했다. 점검 때 HEAD가 `984d670f`였고 이후 올라갔을 수 있다. 정적 분석, 실차 검증 미실시. 상세는 WIP.md 334cha.
