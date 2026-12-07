@@ -146,6 +146,7 @@ class SelfdriveD:
     self.rk = Ratekeeper(100, print_delay_threshold=None)
 
     self.atc_type_last = ""
+    self.atc_lane_change_state_last = None
 
 
     # some comma three with NVMe experience NVMe dropouts mid-drive that
@@ -341,17 +342,7 @@ class SelfdriveD:
       self.events.add(EventName.excessiveActuation)
     # ******************************************************************************************
 
-    if self.sm.alive['carrotMan']:
-      atc_type = self.sm['carrotMan'].atcType
-      if atc_type != self.atc_type_last:
-        if "prepare" not in atc_type and "prepare" in self.atc_type_last: # fork left/right prepare -> fork left/right
-          if "fork" in atc_type:
-            self.events.add(EventName.audioLaneChange)
-        elif "prepare" in atc_type:
-          pass
-        elif "turn" in atc_type and "turn" not in self.atc_type_last:   # fork left/right -> turn left/right
-          self.events.add(EventName.audioTurn)
-        self.atc_type_last = atc_type
+    self.update_atc_events()
 
     # Handle lane change
     if self.sm['modelV2'].meta.laneChangeState == LaneChangeState.preLaneChange:
@@ -583,6 +574,34 @@ class SelfdriveD:
                                                                                 self.state_machine.soft_disable_timer, pers])
     self.AM.add_many(self.sm.frame, alerts)
     self.AM.process_alerts(self.sm.frame, clear_event_types)
+
+  def update_atc_events(self):
+    # Announce an actual ATC lane start once (carrot-ms port). A navigation
+    # phase change (fork prepare -> fork) is not a lane change start.
+    if not self.sm.alive['modelV2'] or not self.sm.valid['modelV2']:
+      self.atc_lane_change_state_last = None
+    elif self.sm.updated['modelV2']:
+      meta = self.sm['modelV2'].meta
+      if (meta.laneChangeState == LaneChangeState.laneChangeStarting and
+          self.atc_lane_change_state_last in (LaneChangeState.off, LaneChangeState.preLaneChange) and
+          self.sm.alive['carrotMan'] and self.sm.valid['carrotMan']):
+        # Cereal enum readers compare equal to integer constants but hash by
+        # their string name, so integer-key dictionary lookup drops real cues.
+        direction = str(meta.laneChangeDirection)
+        atc_type = self.sm['carrotMan'].atcType.removesuffix(' prepare')
+        if direction in ('left', 'right') and atc_type in (f'fork {direction}', f'atc {direction}', f'turn {direction}'):
+          self.events.add(EventName.audioLaneChange)
+      self.atc_lane_change_state_last = meta.laneChangeState
+    if self.sm.alive['carrotMan']:
+      atc_type = self.sm['carrotMan'].atcType
+      if atc_type != self.atc_type_last:
+        if "prepare" not in atc_type and "prepare" in self.atc_type_last: # fork left/right prepare -> fork left/right
+          pass
+        elif "prepare" in atc_type:
+          pass
+        elif "turn" in atc_type and "turn" not in self.atc_type_last:   # fork left/right -> turn left/right
+          self.events.add(EventName.audioTurn)
+        self.atc_type_last = atc_type
 
   def publish_selfdriveState(self, CS):
     # selfdriveState
