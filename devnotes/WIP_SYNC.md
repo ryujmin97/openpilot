@@ -1,5 +1,13 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-08 (336차) -- carrot-ms `984d670f..cfe5a39` 신규 18건 점검, 전부 제외 확정, 체크포인트 `984d670f` -> `cfe5a39`
+
+- 점검 범위: carrot-ms(`happymaj11r/openpilot`) `984d670f`(`984d670fefc9e50fad957234512f32363ce49ef8`)..`cfe5a39`(`cfe5a39b10c5b7cc0bf6835713e74d000f2b0e3e`) 신규 18건. `984d670f`는 존재하고 `cfe5a39`의 조상이다. 점검 때와 기록 때 HEAD가 `cfe5a39`였고 이후 올라갔을 수 있다. carrot-ryu `44cab899` 트리와 대조했다. 정적 분석이고 `git apply --check`·테스트·기기·실차 검증은 하지 않았다. 상세는 WIP.md 336cha.
+- 제외 18건: ATC 차선 변경 안내음 1(`e50ac71`, `selfdrived.py`의 `str(meta.laneChangeDirection)`와 테스트는 `44cab899`에 이미 같은 형태, 나머지 `desire_helper.py` 점선 허용 등은 바탕 코드 없음), 순정 내비(vNAVI)·EV4 CAN-FD 포팅 7(`c0b1150`, `220b94b`, `2c9ea4f`, `6f77710`, `b61da68`, `b5bafa5`, `e3918c8`, carrot-ryu는 vNAVI 처리가 `update_canfd`에서만 호출되고 `AtcPreLaneChange`·`VehicleNaviAtc*`·`atc_params.py`·`signal_road_policy.py` 없음, `c0b1150` 이식 시 `car.capnp`·`custom.capnp` 변경으로 기기 재빌드 필요), SPAS/Kick 정리 1(`6230042`, CAN-FD Panda 경로), 다른 차종 3(`90454f3`, `47fb737` K7 하이브리드 MDPS12, `f2673ac` GV80 JX1 FW), Tesla 2(`b91d768`, `254f125`), 중국어 웹 번역·블루투스 2(`6afc747`, `d4e67c7`), CI·Params 보강 2(`30ec94e` CI 워크플로, `cfe5a39` `_get_int_param` 헬퍼가 carrot-ryu에 없음).
+- 추가 확인: carrot-ryu `carrot_serv.py`가 읽는 키 20개와 `carrot_man.py`의 키 3개는 모두 `params_keys.h`에 등록돼 있었다.
+- 사용자 결정: "전부 제외. 파워쉘"을 18건 전부 제외 확정과 PowerShell 스크립트 요청으로 해석했다. 이식 0건, carrot-ryu 반영 없음. 한계: "제네시스 DH 2015는 비 CAN-FD"는 기기에서 확인하지 않은 가정이다.
+- 체크포인트: `984d670f` -> `cfe5a39`. 다음 점검은 `git cat-file -t cfe5a39`로 존재부터 확인하고 `cfe5a39` 이후를 본다(carrot-ms는 재생성되므로).
+
 ## 중간 기록: 2026-12-07 (335차) -- 점검 없음, carrot-ryu `44cab899`(ATC 차선 변경 시작 음성 안내) 사후 기록, 334차 `94e933e` 제외 기록 정정 메모, 체크포인트 `984d670f` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `44cab899`(부모 `16afb814`, `selfdrived.py` +30/-11, 신규 `test_atc_lane_audio.py` +111, 메시지 `selfdrived: announce ATC lane cue at actual lane change start (port of carrot-ms update_atc_events, no atcTurn fields)`)는 이전 대화가 반영한 코드이고 이 대화는 GitHub에서 확인만 했다. 정적 분석, 실차 검증 미실시. 상세는 WIP.md 335cha.

@@ -1,5 +1,30 @@
 # WIP
 
+## 336cha (코드 변경 없음, carrot-ryu `44cab899` 그대로, carrot-ms 신규 18건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `984d670f..cfe5a39` 신규 18건 점검, 체크포인트 `984d670f` -> `cfe5a39`
+
+**배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)과 "최신커밋분석"을 보냈다. 지침 4절 순서 뒤 2절에 따라 carrot-ms 신규 커밋을 점검했다. 보고(18건 전부 제외 제안, 이식 권장 0건, 스크립트 셸을 묻는 질문 포함)에 사용자가 "전부 제외. 파워쉘"이라고 답해 18건 전부 제외 확정과 PowerShell 스크립트 요청으로 해석했다.
+
+**1. 4절 0단계.** 지침 v2를 브랜치 raw URL로 먼저 받은 뒤 `git ls-remote`로 note HEAD `ba3985f`(전체 SHA `ba3985f3cc3b2b43bdb43bfe5d90872687f3c36c`)를 얻었다(지침의 ls-remote 먼저와 반대 순서, 정정/사고로 적는다). 이 기록을 쓰며 같은 SHA로 HANDOFF.md·WIP.md·WIP_SYNC.md를 SHA 고정본으로 다시 받아 브랜치본과 `cmp` 일치를 확인했다(지침 49,324바이트). HANDOFF.md는 335cha 시점이었고 carrot-ryu HEAD `44cab899`는 HANDOFF와 같았다.
+
+**2. 점검 범위.** carrot-ms(`happymaj11r/openpilot`) `984d670f`(`984d670fefc9e50fad957234512f32363ce49ef8`)..`cfe5a39`(`cfe5a39b10c5b7cc0bf6835713e74d000f2b0e3e`) 신규 18건. 체크포인트 `984d670f`는 존재하고 `cfe5a39`의 조상이다. 점검 때와 이 기록을 쓰는 대화의 `git ls-remote`에서 HEAD가 `cfe5a39`였고 이후 올라갔을 수 있다. 18건 전부 carrot-ryu `44cab899` 트리와 파일 존재·심볼을 대조했다. 정적 분석이다.
+
+**3. 분류(전부 제외, 이식 권장 0건).**
+- ATC 차선 변경 안내음 1건 `e50ac71`: `selfdrived.py`의 `str(meta.laneChangeDirection)` 변경과 실제 enum을 쓰는 테스트는 carrot-ryu `44cab899`에 이미 같은 형태로 있다(335cha 기록과 같은 방향). 나머지(`desire_helper.py`의 점선 허용, `test_atc_dashed_lane.py`, 문서)는 바탕 코드(`atc_valid` 등)가 carrot-ryu에 없다.
+- 순정 내비(vNAVI)·EV4 CAN-FD 포팅 7건 `c0b1150`, `220b94b`, `2c9ea4f`, `6f77710`, `b61da68`, `b5bafa5`, `e3918c8`: carrot-ryu에서도 vNAVI 처리(`_update_vehicle_navi_events`)는 `update_canfd`에서만 호출된다. `AtcPreLaneChange`·`VehicleNaviAtc*` 키, `atc_params.py`, `signal_road_policy.py`는 carrot-ryu에 없다. `c0b1150`은 `parser.py`·`dbc.py`에 `ignore_counter`·`dbc_overlay` 인자를 추가하는데 CAN-FD 내비 수신용으로만 쓰이고, 이식하면 `car.capnp`·`custom.capnp` 변경 때문에 기기 재빌드도 필요하다.
+- SPAS/Kick 정리 1건 `6230042`: `spas.py`, `hyundai_spas.py`, `hyundai_kick.py`가 carrot-ryu에 없고 CAN-FD Panda 경로다.
+- 다른 차종 3건 `90454f3`, `47fb737`, `f2673ac`: K7 하이브리드 MDPS12 2건(코드와 테스트)과 GV80 JX1 FW 핑거프린트. 제네시스 DH(`HYUNDAI_GENESIS`)는 해당 목록에 없다.
+- Tesla 2건 `b91d768`, `254f125`: 제네시스 DH와 무관.
+- 중국어 웹 번역·블루투스 2건 `6afc747`, `d4e67c7`: `bluetooth.js` 소스가 carrot-ryu에 없고 나머지는 중국어 UI.
+- CI·Params 보강 2건 `30ec94e`, `cfe5a39`: `30ec94e`는 CI 워크플로. `cfe5a39`가 고치는 `_get_int_param` 헬퍼는 carrot-ryu `carrot_serv.py`에 없다.
+
+**4. 추가 확인(Params).** `cfe5a39`와 같은 미등록 키 문제가 carrot-ryu에 이미 있는지 봤다. `carrot_serv.py`가 읽는 키 20개와 `carrot_man.py`의 키 3개는 모두 `params_keys.h`에 등록돼 있었다(10절).
+
+**5. 사용자 결정.** "전부 제외. 파워쉘". 18건 전부 제외 확정, 이식 0건, carrot-ryu 반영 없음. 체크포인트 `984d670f` -> `cfe5a39`.
+
+**6. 하지 않은 것.** 전부 정적 분석이다. `git apply --check`, 테스트 실행, 기기 확인, 실차 검증은 하지 않았다. 파일 목록은 18건 전부 carrot-ryu 트리와 대조했으나 diff 본문은 `e50ac71`, `6230042`의 공용 파일, `c0b1150`의 공용 소규모 파일, `2c9ea4f`·`220b94b`·`6f77710`·`cfe5a39`·소규모 3건만 읽었다. 읽지 않은 부분은 `c0b1150`의 `carstate.py`(+1,243)·`carrot_serv.py`(+603)·`desire_helper.py`(+205)·테스트·`carrot_settings.json`, DBC 3건, 중국어 번역·Tesla·문서 본문이다. "제네시스 DH 2015는 비 CAN-FD"는 기기에서 확인한 것이 아니라 가정이다. 이 devnotes 스크립트는 Windows PowerShell 5.1로 실행해 보지 않았다. 실차 검증: 미실시.
+
+**7. 재검토 조건.** `e50ac71`의 `desire_helper.py`·`test_atc_dashed_lane.py` 부분은 ATC 점선 차선 재판정(`atc_valid`, 334차에 제외한 `94e933e`)을 carrot-ryu에 들일 때 함께 본다. vNAVI·EV4 CAN-FD·SPAS/Kick은 CAN-FD 차량이나 같은 기능을 들일 때, 다른 차종·Tesla·중국어 UI는 해당 차종이나 언어가 필요할 때만 본다. 체크포인트는 `cfe5a39`이고 다음 점검은 `git cat-file -t cfe5a39`로 존재부터 확인한다(carrot-ms는 재생성되므로). 335cha의 열린 항목(`44cab899` 후속, 기기 설치 커밋 확인 등)은 이 세션에서 건드리지 않았고 그대로 유효하다. 335cha가 적은 "carrot-ms `984d670f` 이후 미점검 8건"은 이번 18건 점검에 포함돼 처리됐다.
+
 ## 335cha (코드 변경 없음, 기록 전용: carrot-ryu `16afb814` -> `44cab899`는 이전 대화가 반영한 ATC 차선 변경 시작 음성 안내) (Claude, Claude Sonnet 5.5) - HANDOFF와 어긋난 HEAD `44cab899`를 GitHub에서 직접 확인해 기록, 체크포인트 `984d670f` 유지
 
 **배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로)과 push 로그(`16afb814..44cab899  carrot-ryu -> carrot-ryu`, `PUSH OK`, `44cab89917ff0c9c01e9c639f870321fb25063ca`)만 붙여 이어받았다. 지침 확인과 괴리 보고 뒤 사용자가 "기록"이라고 요청했다. 이 커밋을 만든 대화의 요청 원문, 사용자 승인 문구, 반영 스크립트, 전달 전 검증 결과는 이 대화에서 보지 못했다. 이 대화는 코드를 만들거나 고치지 않았다. 셸은 지정이 없어 지침 0절 기본값 PowerShell로 devnotes 스크립트를 전달했다.
