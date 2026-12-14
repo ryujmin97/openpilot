@@ -442,3 +442,21 @@ def test_gas_floor_resets_on_brake_or_camera_speed_change(brake_pressed, road_li
   )
 
   assert (desired_speed, source, serv.gas_override_speed) == (60, "hda", 0)
+
+
+def test_route_gas_floor_lasts_only_while_accelerator_is_held():
+  serv = _serv(2)
+  serv.source_last = "route"
+  CS = _car_state(gas=True)
+
+  assert serv._apply_speed_source_gas_floor(CS, 48, "route", 65, False) == (65, "gas")
+  CS.gasPressed = False
+  assert serv._apply_speed_source_gas_floor(CS, 48, "route", 65, False) == (48, "route")
+  assert serv.gas_override_speed == 0
+
+
+def test_route_gas_floor_yields_to_brake():
+  serv = _serv(2)
+  serv.source_last = "route"
+
+  assert serv._apply_speed_source_gas_floor(_car_state(gas=True, brake=True), 48, "route", 65, False) == (48, "route")

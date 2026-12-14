@@ -82,3 +82,70 @@ class TestDesireHelperDriverIntent:
     self.update()
 
     assert self.helper.lane_change_state == log.LaneChangeState.off
+
+
+class TestDesireHelperAtcCancel:
+  def setup_method(self):
+    self.base = TestDesireHelperDriverIntent()
+    self.base.setup_method()
+    self.helper = self.base.helper
+    self.carrot_man = self.base.carrot_man
+    self.update = self.base.update
+
+  def start_atc_right_change(self):
+    self.helper.laneChangeDelay = 0
+    side = self.helper.right
+    for name, value in vars(self.helper.left).items():
+      if name != "name":
+        setattr(side, name, value)
+    side.lane_line_info_edge_detect = True
+    self.carrot_man.atcType = "fork right"
+    for _ in range(3):
+      self.update()
+    assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+    assert self.helper.atc_lane_change
+
+  def update_torque(self, torque):
+    car = make_car_state()
+    car.steeringPressed = True
+    car.steeringTorque = torque
+    self.helper.update(car, SimpleNamespace(), True, 0.1, self.carrot_man, SimpleNamespace())
+
+  def test_canceled_cue_stops_executing_atc_change(self):
+    self.start_atc_right_change()
+    self.carrot_man.atcType = "fork right canceled"
+    self.update()
+    self.update()
+    assert self.helper.lane_change_state == log.LaneChangeState.off
+    assert self.helper.lane_change_direction == log.LaneChangeDirection.none
+    assert not self.helper.atc_lane_change
+
+  def test_countersteer_stops_atc_change_after_cue_disappears(self):
+    self.start_atc_right_change()
+    self.carrot_man.atcType = ""
+    self.update_torque(1.0)
+    assert self.helper.lane_change_state == log.LaneChangeState.off
+
+  def test_countersteer_does_not_rearm_while_cue_is_still_live(self):
+    self.start_atc_right_change()
+    self.update_torque(1.0)
+    for _ in range(3):
+      self.update()
+      assert self.helper.lane_change_state == log.LaneChangeState.off
+
+  def test_same_direction_torque_keeps_atc_change(self):
+    self.start_atc_right_change()
+    self.carrot_man.atcType = ""
+    self.update_torque(-1.0)
+    assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+
+  def test_driver_change_ignores_atc_cancel_cue(self):
+    self.helper.laneChangeDelay = 0
+    self.carrot_man.atcType = ""
+    for _ in range(3):
+      self.update(left_blinker=True)
+    assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+    assert not self.helper.atc_lane_change
+    self.carrot_man.atcType = "fork left canceled"
+    self.update(left_blinker=True)
+    assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting

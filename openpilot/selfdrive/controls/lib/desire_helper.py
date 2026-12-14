@@ -44,6 +44,7 @@ class DesireHelper:
     self.carrot_cmd_index_last = 0
     self.atc_type = ""
     self.atc_active = 0  # 0: 없음, 1: ATC 동작, 2: 충돌
+    self.atc_lane_change = False  # 실행 중인 차선변경을 ATC(fork/atc)가 시작했는지
 
     # auto lane change
     self.auto_lane_change_enable = False
@@ -287,8 +288,26 @@ class DesireHelper:
       self.auto_lane_change_enable = False
       self.next_lane_change = False
 
+    # 반대 조향 시 carrot_serv가 안내를 "canceled"로 먼저 바꾸면 ATC 깜빡이 방향이 사라져
+    # 아래의 반대 토크 cancel이 동작하지 않는다. 실행 중인 ATC 차선변경의 방향으로 판단한다.
+    prev_lane_change_state = self.lane_change_state
+    cancel_atc_change = False
+    if self.atc_lane_change and prev_lane_change_state in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
+      left = self.lane_change_direction == LaneChangeDirection.left
+      right = self.lane_change_direction == LaneChangeDirection.right
+      cancel_atc_change = (
+        (left and self.atc_type == "fork left canceled") or
+        (right and self.atc_type == "fork right canceled") or
+        (carstate.steeringPressed and ((left and carstate.steeringTorque < 0) or (right and carstate.steeringTorque > 0)))
+      )
+    if cancel_atc_change:
+      self.atc_active = 2
+      self.blinker_ignore = True
+      self.next_lane_change = False
+      self.lane_change_ll_prob = 1.0
+
     # ───────────────────────── FSM ─────────────────────────
-    if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
+    if cancel_atc_change or not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
       self.turn_direction = TurnDirection.none
@@ -433,6 +452,12 @@ class DesireHelper:
               self.next_lane_change = True
             else:
               self.lane_change_state = LaneChangeState.off
+
+    # 차선변경을 시작한 주체는 시작 시점에 한 번만 기록한다(도중에 안내가 사라져도 유지).
+    if self.lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
+      self.atc_lane_change = False
+    elif prev_lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
+      self.atc_lane_change = bool(atc_lane_change_only and self.carrot_lane_change_count == 0)
 
     # timer
     if self.lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange):
