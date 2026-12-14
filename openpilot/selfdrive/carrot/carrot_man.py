@@ -33,6 +33,7 @@ from openpilot.system.hardware import PC
 from openpilot.selfdrive.navd.helpers import Coordinate
 
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
+from openpilot.selfdrive.carrot.route_speed import RouteGeometry, ROUTE_STEP_M, route_horizon, route_turn_speed_preview
 from openpilot.selfdrive.carrot.curve_speed import VisionCurveSpeed, curve_speed
 from openpilot.selfdrive.carrot.carrot_navi_control import CarrotNaviControl, parse_carrot_navi_control
 from openpilot.selfdrive.carrot import gdrive_upload
@@ -168,12 +169,23 @@ V_CRUVE_LOOKUP_VALS = [300, 150, 120, 110, 100, 90, 80, 70, 60, 50, 40, 15, 5]
 # 충분으로 본다(같은 재생에서 99.7%, 여유 5 m).
 ROUTE_PATH_COVER_MARGIN_M = 5.0
 
-# 핵심 발견 67(169차): route_info_sufficient=False가 연속으로 이 사이클 수를 넘기면(15초 *
-# 20Hz = 300 사이클, carrot_navi_route()가 Ratekeeper(20)로 호출됨), 직전 유효값(navi_route_
-# speed_filt) freeze를 만료시키고 도로제한속도로 폴백한다. 기존에는 만료 시간이 없어, navRoute
-# 폴리라인 "끝"을 지나간 뒤(예: 안내 지점에서 xDist가 매우 멀어짐) 새 navRoute 수신 등으로 벗어날
-# 계기가 없으면 마지막 값(예: 27.4km/h)에 영구 고정될 수 있었다.
-ROUTE_FREEZE_MAX_CYCLES = 15 * 20
+# 338차: carrot-ms route_speed.py 이식으로 carrot_navi_route()는 경로 소진 판정(route_info_sufficient)과
+# 그 freeze/만료(예전 ROUTE_FREEZE_MAX_CYCLES, 핵심 발견 59/67/73)를 쓰지 않는다. 경로를 거리 기준으로 보고
+# 남은 구간만 계산하므로 경로가 끝나면 곡률 후보가 없어 300(제한 없음)이 나온다. 위 route_path_covers_lookahead()
+# 와 ROUTE_PATH_COVER_MARGIN_M은 테스트용 헬퍼로만 남아 있다.
+#
+# route 후보 속도의 사이클간(20Hz) 슬루 제한은 161차 candidate3 그대로다. 전방 창 전체의 곡률이 이 값 미만이면
+# (곡선 테이블로 환산한 원시 속도가 모두 이 곡률의 속도보다 크면) 직선으로 보고 1 km/h/사이클로 제한한다.
+ROUTE_STRAIGHT_CURVATURE = 0.003
+ROUTE_STRAIGHT_SLEW_KMH = 1.0
+# route_speed.RouteGeometry.speeds()는 곡률 0.02 미만에만 도로제한속도 하한을 씌운다. 직선 판정에 원시 속도가
+# 필요해 하한 없이 받아 같은 규칙으로 직접 씌운다(테스트가 geometry.speeds(road_limit)와 같음을 확인한다).
+ROUTE_ROAD_LIMIT_FLOOR_CURVATURE = 0.02
+
+
+def route_speeds_with_road_limit(raw_speeds, road_limit):
+  floor_from = float(np.interp(ROUTE_ROAD_LIMIT_FLOOR_CURVATURE, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
+  return np.where(raw_speeds > floor_from, np.maximum(raw_speeds, road_limit), raw_speeds)
 
 # 진출 램프 안내 중에만 route 폴리라인 전방 탐색거리를 300m에서 600m로 늘린다(223차).
 # 300m로는 램프 곡선이 늦게 보여 감속이 늦다는 실주행 판단. 그 외 구간은 300m 그대로.
@@ -416,7 +428,8 @@ class CarrotMan:
     self.navi_points = []
     self.navi_points_start_index = 0
     self.navi_route_speed_filt = None
-    self.route_insufficient_cycles = 0
+    self._route_geometry = None
+    self._route_geometry_key = None
     self.route_lookahead_hold = RouteLookaheadHold()
     self.navi_points_active = False
     self.navd_active = False
@@ -626,6 +639,48 @@ class CarrotMan:
     self.navd_active = self.navi_points_active
     self.send_routes(coords)
 
+  def _route_curve_speed(self, navi_points, start_point, lookahead_m):
+    # 338차: carrot-ms route_speed.py 이식. 경로를 거리 기준(RouteGeometry)으로 보고 앞쪽 곡선 목표속도에서
+    # 물리식(v^2 = v0^2 + 2ad)과 반응시간으로 지금 허용되는 상한을 구한다(route_turn_speed_preview).
+    # 예전 time_delay/time_wait 보정, 경로 소진 freeze, 낡은 값 지움은 쓰지 않는다.
+    if start_point is None:
+      return 300
+    # navi_points는 대부분 새 리스트로 교체되지만 외부 수신 스레드가 append로 채우는 경로도 있어
+    # (객체 동일성만 보지 않고) 길이와 양 끝점까지 같아야 캐시한 지오메트리를 재사용한다.
+    key = (id(navi_points), len(navi_points), navi_points[0], navi_points[-1])
+    geometry = getattr(self, '_route_geometry', None)
+    if geometry is None or getattr(self, '_route_geometry_key', None) != key:
+      try:
+        geometry = RouteGeometry(navi_points)
+      except ValueError:
+        self._route_geometry = None
+        self._route_geometry_key = None
+        return 300
+      self._route_geometry = geometry
+      self._route_geometry_key = key
+
+    v_ego = self.sm['carState'].vEgo
+    deceleration = self.carrot_serv.autoNaviSpeedDecelRate
+    at = geometry.position(self.navi_points_start_index, start_point)
+    # 진출 램프 600 m 시야(223/224차)는 유지한다: 속도 기반 시야(300~800 m)와 둘 중 긴 쪽을 쓴다.
+    horizon = max(route_horizon(v_ego, deceleration), lookahead_m)
+    _, _, raw = geometry.speeds(at, horizon, 0.)
+    speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed)
+
+    # carrot_serv.update_navi()가 같은 계수와 하한을 적용하므로, 제동 기울기가 아니라 그 목표속도 기준으로 계획한다.
+    factor = max(.01, self.carrot_serv.mapTurnSpeedFactor)
+    targets = np.maximum(speeds * factor, self.carrot_serv.autoCurveSpeedLowerLimit)
+    out_speed = route_turn_speed_preview(targets, ROUTE_STEP_M, v_ego, deceleration) / factor
+
+    # candidate3(161차): 전방 창이 직선일 때만 사이클간 슬루 제한. 실제 커브 감속에는 관여하지 않는다.
+    straight_speed = float(np.interp(ROUTE_STRAIGHT_CURVATURE, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
+    straight = len(raw) == 0 or float(np.min(raw)) > straight_speed
+    if self.navi_route_speed_filt is not None and straight:
+      out_speed = min(max(out_speed, self.navi_route_speed_filt - ROUTE_STRAIGHT_SLEW_KMH),
+                      self.navi_route_speed_filt + ROUTE_STRAIGHT_SLEW_KMH)
+    self.navi_route_speed_filt = out_speed
+    return out_speed
+
   def carrot_navi_route(self):
 
     if self.carrot_serv.active_carrot > 1:
@@ -641,7 +696,8 @@ class CarrotMan:
         #curvature_cache.clear()
         self.navi_points = []
         self.navi_points_active = False
-        self.route_insufficient_cycles = 0
+        self._route_geometry = None
+        self._route_geometry_key = None
         self.route_lookahead_hold.reset()
         if self.active_carrot_last > 1:
           #self.params.remove("NavDestination")
@@ -663,18 +719,16 @@ class CarrotMan:
       self.sm['carState'].vEgo,
       time.monotonic(),
     )
-    path, self.navi_points_start_index, start_point = get_path_after_distance(self.navi_points_start_index, self.navi_points, current_position, lookahead_m)
-    # 핵심 발견 59(161차): 경로가 전방 탐색거리를 다 덮지 못하면(경로 소진) 아래에서 계산되는 곡률을
-    # 신뢰하지 않는다. 핵심 발견 73(267차): 원본 점 개수가 아니라 경로가 덮는 길이로 판정한다.
-    route_info_sufficient = route_path_covers_lookahead(path, lookahead_m)
+    navi_points = self.navi_points  # 수신 스레드가 교체해도 이번 사이클은 같은 리스트로 계산한다
+    path, self.navi_points_start_index, start_point = get_path_after_distance(self.navi_points_start_index, navi_points, current_position, lookahead_m)
     relative_coords = []
+    resampled_points = []
+    resampled_distances = []
     if path:
         #relative_coords = gps_to_relative_xy(path, current_position, heading_deg)
         relative_coords = gps_to_relative_xy(path, start_point, heading_deg)
-        # Resample relative_coords at 5m intervals using LineString
+        # 앱 화면용 점/거리(10 m 간격 재표본). 338차부터 속도 계산에는 쓰지 않는다.
         line = LineString(relative_coords)
-        resampled_points = []
-        resampled_distances = []
         current_distance = 0
         while current_distance <= line.length:
             point = line.interpolate(current_distance)
@@ -682,107 +736,8 @@ class CarrotMan:
             resampled_distances.append(current_distance)
             current_distance += distance_interval
 
-        curvatures = []
-        distances = []
-        distance = 10.0
-        sample = 4
-        if len(resampled_points) >= sample * 2 + 1:
-            # Calculate curvatures and speeds based on curvature
-            speeds = []
-            for i in range(len(resampled_points) - sample * 2):
-                distance += distance_interval
-                p1, p2, p3 = resampled_points[i], resampled_points[i + sample], resampled_points[i + sample * 2]
-                curvature = calculate_curvature(p1, p2, p3)
-                curvatures.append(curvature)
-                speed = np.interp(abs(curvature), V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS)
-                if abs(curvature) < 0.02:
-                  speed = max(speed, self.carrot_serv.nRoadLimitSpeed)
-                speeds.append(speed)
-                distances.append(distance)
-            #print(f"curvatures= {[round(s, 4) for s in curvatures]}")
-            #print(f"speeds= {[round(s, 1) for s in speeds]}")
-            # Apply acceleration limits in reverse to adjust speeds
-            accel_limit = self.carrot_serv.autoNaviSpeedDecelRate # m/s^2
-            accel_limit_kmh = accel_limit * 3.6  # Convert to km/h per second
-            out_speeds = [0] * len(speeds)
-            out_speeds[-1] = speeds[-1]  # Set the last speed as the initial value
-            v_ego_kph = self.sm['carState'].vEgo * 3.6
-
-            time_delay = self.carrot_serv.autoNaviSpeedCtrlEnd
-            time_wait = 0
-            for i in range(len(speeds) - 2, -1, -1):
-                target_speed = speeds[i]
-                next_out_speed = out_speeds[i + 1]
-
-                if target_speed < next_out_speed:
-                  time_delay = max(0, ((v_ego_kph - target_speed) / accel_limit_kmh))
-                  time_wait = - time_delay
-
-                # Calculate time interval for the current segment based on speed
-                time_interval = distance_interval / (next_out_speed / 3.6) if next_out_speed > 0 else 0
-
-                time_apply = min(time_interval, max(0, time_interval + time_wait))
-
-                # Calculate maximum allowed speed with acceleration limit
-                max_allowed_speed = next_out_speed + (accel_limit_kmh * time_apply)
-                adjusted_speed = min(target_speed, max_allowed_speed)
-
-                #time_wait += time_interval
-                time_wait += min(2.0, time_interval)
-
-                out_speeds[i] = adjusted_speed
-
-            #distance_advance = self.sm['carState'].vEgo * 3.0  # Advance distance by 3.0 seconds
-            #out_speed = interp(distance_advance, distances, out_speeds)
-            out_speed = out_speeds[0]
-            #print(f"out_speeds= {[round(s, 1) for s in out_speeds]}")
-    else:
-        resampled_points = []
-        resampled_distances = []
-        curvatures = []
-        speeds = []
-        distances = []
-        #self.params.remove("NavDestination")
-
-    if not route_info_sufficient:
-      # 핵심 발견 59(161차) 수정: 원본 점 부족(경로 소진)으로 곡률을 신뢰할 수 없는 사이클.
-      # 이번 사이클에서 계산된 out_speed(직선 오판으로 300까지 튈 수 있음)를 버리고, 직전에
-      # 정보가 충분했던 값(navi_route_speed_filt)을 그대로 유지(freeze)한다. 그런 값이 아직
-      # 없으면(주행 초반 등) 설정속도(vCruise)로 대체한다. 두 경우 모두 navi_route_speed_filt는
-      # 이번 사이클에서 갱신하지 않아, "정보가 충분했던 마지막 값"이 오염되지 않는다.
-      # 핵심 발견 67(169차): 위 freeze에는 원래 만료 시간이 없어, navRoute 폴리라인 끝을 지나간
-      # 뒤 벗어날 계기(새 navRoute 수신 등)가 없으면 마지막 값에 영구 고정될 수 있었다.
-      # route_info_sufficient=False가 ROUTE_FREEZE_MAX_CYCLES(15초)를 연속으로 넘기면 freeze를
-      # 풀고 폴백한다 -- "정보 없음" 상태가 그만큼 오래가면 더 이상 유효값으로 보지 않는다는 판단.
-      # 핵심 발견 68(170차): 두 폴백 지점(값 없음 / freeze 만료) 모두 대체값을 도로제한속도
-      # (nRoadLimitSpeed)에서 운전자 설정속도(vCruise)로 변경. nRoadLimitSpeed는 carrot_serv.py
-      # update_navi()에서 카메라 표지판 인식(CS.speedLimit)이 디바운스 없이 바로 덮어쓰므로,
-      # 표지판 오독 한 프레임만으로도 이 폴백값이 튈 수 있었다(오탐 원인, 사용자 판단으로
-      # ②만 변경 -- carrot_serv.py의 ③ AutoRoadSpeedLimitOffset 후보 로직은 그대로 유지).
-      # vCruise는 운전자가 직접 설정하는 값이라 이런 인식 노이즈 경로가 없다.
-      self.route_insufficient_cycles += 1
-      route_freeze_expired = self.route_insufficient_cycles > ROUTE_FREEZE_MAX_CYCLES
-      # 핵심 발견 73(267차): freeze가 만료되면 낡은 filt를 지운다. 지우지 않으면 vCruise로 대체해
-      # 표시하는 동안에도 낡은 값이 남아, 다시 충분해지는 첫 사이클부터 그 값 기준 +-1 km/h/사이클
-      # 슬루가 걸려 route 목표속도가 낡은 값에서 새로 올라간다(route 00000497 세그먼트 121).
-      if route_freeze_expired:
-        self.navi_route_speed_filt = None
-      out_speed = (self.navi_route_speed_filt
-                   if self.navi_route_speed_filt is not None
-                   else self.sm['carState'].vCruise)
-    else:
-      self.route_insufficient_cycles = 0
-      # candidate3(161차): route 후보 속도 근접-직선 구간(최대 곡률<0.003) 한정 사이클간(20Hz)
-      # 슬루 제한. 실제 커브 감속(곡률>=0.003)에는 관여하지 않는다. 상태는
-      # navi_points_start_index가 0으로 리셋되는 모든 지점에서 함께 리셋된다.
-      max_curvature = max([abs(c) for c in curvatures], default=0.0)
-      if self.navi_route_speed_filt is not None and max_curvature < 0.003:
-        navi_route_speed_max_delta = 1.0  # km/h per cycle
-        out_speed = min(max(out_speed, self.navi_route_speed_filt - navi_route_speed_max_delta),
-                         self.navi_route_speed_filt + navi_route_speed_max_delta)
-      self.navi_route_speed_filt = out_speed
-
-    return resampled_points, resampled_distances, out_speed #speeds, distances
+    out_speed = self._route_curve_speed(navi_points, start_point, lookahead_m)
+    return resampled_points, resampled_distances, out_speed
 
 
   def make_send_message(self):
@@ -1787,7 +1742,6 @@ class CarrotMan:
     self.navi_points = navi_points
     if not route_unchanged:
       self.navi_points_start_index = 0
-      self.route_insufficient_cycles = 0
     # 핵심 발견 65(166차): 경로가 여전히 활성으로 갱신되는 경우 navi_route_speed_filt를 유지한다
     # (_update_carrot_navi_route와 동일 원칙).
     self.navi_points_active = True
