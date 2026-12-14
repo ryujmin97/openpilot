@@ -1,5 +1,35 @@
 # WIP
 
+## 337cha (코드 변경 없음(이 세션), carrot-ryu `01c05c0b` 사후 기록, carrot-ms 점검 없음, 체크포인트 `cfe5a39` 유지) (Claude, Claude Sonnet 5.5) - carrot-ryu `01c05c0b`(ATC 차선변경 반대 조향 취소 + route 가속 페달 유지 중에만 속도 하한)를 GitHub에서 직접 확인해 기록
+
+**배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL, 4절 확인 순서)을 보냈고 같은 메시지 끝에 `DONE: 01c05c0b3cbdb354b51662517bcc65c9c6660709`(push 결과로 읽음)가 붙어 있었다. 이어서 "devnotes에 정식 회차로 기록"을 요청했다. 이 커밋을 만든 대화의 요청 원문·이식 승인·반영 스크립트·전달 전 검증은 이 세션에서 보지 못했다. 회차 번호 337cha는 사용자가 정하지 않아 직전 336cha 다음으로 이 세션이 붙였다.
+
+**1. 4절 0단계.** 지침 v2를 브랜치 raw URL로 먼저 받은 뒤 `git ls-remote`로 note HEAD `ef4a5b3`(전체 SHA `ef4a5b3cb98aa9a6a84c32a983a9a608c4575c49`)를 얻고 SHA 고정본을 받아 `cmp` 일치를 확인했다(지침 49,324바이트, 지침의 ls-remote 먼저와 반대 순서, 정정/사고로 적는다). HANDOFF.md는 SHA 고정본(336cha 시점)으로 읽었다. depth 2 fetch로 `ef4a5b3`가 336cha devnotes 반영본임을 확인했다(부모 `ba3985f`, 변경 파일 3개: HANDOFF.md +22/-6, WIP.md +25, WIP_SYNC.md +8).
+
+**2. 16절 괴리.** HANDOFF의 carrot-ryu HEAD는 `44cab899`였고 실제 HEAD는 `01c05c0b`였다(`git ls-remote`). 이 코드 커밋은 devnotes 어디에도 없었다.
+
+**3. 직접 확인(GitHub, depth 3 blobless fetch).**
+- `01c05c0b3cbdb354b51662517bcc65c9c6660709`, 부모 `44cab89917ff0c9c01e9c639f870321fb25063ca`, 2026-12-14 16:50:56 KST, 메시지 `controls: cancel executing ATC lane change on countersteer; route gas floor only while pedal held (port of carrot-ms 8b688ab5, 37707fd2 parts)`.
+- 파일 4개 +123/-1(`git diff --numstat`): `openpilot/selfdrive/controls/lib/desire_helper.py` +26/-1(blob `af2374f`), `openpilot/selfdrive/controls/tests/test_desire_helper.py` +67(blob `00033fd`), `openpilot/selfdrive/carrot/carrot_serv.py` +12(blob `1017c20`), `openpilot/selfdrive/carrot/tests/test_vehicle_speed_camera_control.py` +18(blob `cc3c950`). 4개 파일 모드 100644, `py_compile` 통과, BOM 없음, CR 0, 트리 파일 수 5,473.
+- 소스 3개 파일의 diff 본문 전체를 읽었다. 신규 테스트는 함수 이름(`TestDesireHelperAtcCancel`의 `test_canceled_cue_stops_executing_atc_change`, `test_countersteer_stops_atc_change_after_cue_disappears`, `test_countersteer_does_not_rearm_while_cue_is_still_live`, `test_same_direction_torque_keeps_atc_change`, `test_driver_change_ignores_atc_cancel_cue`와 `test_vehicle_speed_camera_control.py`의 `test_route_gas_floor_lasts_only_while_accelerator_is_held`, `test_route_gas_floor_yields_to_brake`)과 `test_vehicle_speed_camera_control.py` 본문만 읽었고 `test_desire_helper.py` 본문은 읽지 않았다.
+
+**4. 동작(정적 분석, diff 본문 기준).**
+- `desire_helper.py`: `DesireHelper.__init__`에 `self.atc_lane_change = False`(실행 중인 차선변경을 ATC(fork/atc)가 시작했는지). 직전 프레임 상태가 `laneChangeStarting`/`laneChangeFinishing`이고 `atc_lane_change`가 참일 때 `cancel_atc_change`를 계산한다: 방향이 left이고 `atc_type == "fork left canceled"`, right이고 `"fork right canceled"`, 또는 `steeringPressed`이면서 left에 `steeringTorque < 0`, right에 `steeringTorque > 0`이면 참이다. 참이면 `atc_active = 2`, `blinker_ignore = True`, `next_lane_change = False`, `lane_change_ll_prob = 1.0`로 두고 FSM 첫 분기(`not lateral_active or ...`)에 `cancel_atc_change or`를 더해 상태를 `off`로 돌린다. 차선변경을 시작한 주체는 `laneChangeStarting`/`Finishing`에 새로 들어가는 프레임에서 한 번만 `bool(atc_lane_change_only and self.carrot_lane_change_count == 0)`로 기록하고 두 상태를 벗어나면 `False`로 되돌린다. 주석의 취지: 반대 조향 때 `carrot_serv`가 안내를 "canceled"로 먼저 바꾸면 ATC 깜빡이 방향이 사라져 기존 반대 토크 취소가 동작하지 않는 문제를 막는다.
+- `carrot_serv.py`: `_apply_speed_source_gas_floor`에 `source == "route"` 분기를 추가했다. `CS.gasPressed and not CS.brakePressed and CS.vEgo >= 0.1`이면 `gas_override_speed = v_ego_kph`, 아니면 0으로 두고(`gas_override_started_at = None`, `gas_pressed_state`, `source_last` 갱신), `desired_speed < gas_override_speed`이면 `(gas_override_speed, "gas")`를, 아니면 `(desired_speed, source)`를 반환한다. 즉 route 목표속도는 페달을 밟는 동안만 현재 속도 아래로 내려가지 않고 떼면 바로 경로 목표속도를 따른다. 기존 다른 source 분기는 앞에 있어 바뀌지 않는다.
+
+**5. carrot-ms 원본 대조(`happymaj11r/openpilot` carrot-ms, blobless depth 80 fetch).**
+- 두 커밋 모두 존재하고 체크포인트 `cfe5a39`의 자손이다(`git merge-base --is-ancestor`): `8b688ab529cff2e6f31b003321f65ffb5f1dde29`(ajouatom, 2026-12-13 01:50:47 UTC, `Cancel executing ATC lane changes on countersteer and start route slowing earlier`, 11개 파일 +136/-21)와 `37707fd2c2513e7b5632e084c49c9277ca11358d`(ajouatom, 2026-12-12 10:40:44 UTC, `Fix route braking after pedal release and through compact turns`, 11개 파일 +113/-3). 이 세션에서 carrot-ms HEAD는 `d7d825eb069288ce9cdf1485f1a0480267dfca0c`였고 `cfe5a39..HEAD`는 35건이다(점검하지 않았다).
+- `37707fd2`의 `carrot_serv.py` diff(+10)와 `8b688ab5`의 `desire_helper.py` diff 본문(+20/-1)을 읽어 carrot-ryu 이식분과 비교했다(줄 단위 자동 비교는 하지 않았다). 취소 조건 4항과 FSM 분기 변경, route 하한 로직은 같은 형태다. 차이: carrot-ryu는 `atc_dashed_count`·`atc_repeat_crossed` 줄이 없다(carrot-ryu `desire_helper.py`에 두 심볼이 0건), route 분기에 `gas_override_started_at = None`을 더했고(carrot-ryu `carrot_serv.py`에 이 속성 존재), `atc_lane_change` 속성 선언과 시작 시점 기록 코드를 담았다(carrot-ms에서 이 속성이 선언·기록되는 위치는 읽지 않았다).
+- 이식하지 않은 부분(`git diff --stat`만 봄, 본문 미확인): `route_speed.py`(8b688ab5에서 변경 18줄, 37707fd2에서 +14, "route 감속 더 일찍"·"좁은 커브" 계열로 제목에서 읽음), `carrot_settings.json`, `docs/*`, `AGENTS.md`, `test_route_turn_preview.py`, `test_route_geometry.py`, `test_desire_helper_stalk.py`. 이를 일부러 뺀 것인지 이 세션은 모른다(커밋 메시지의 "parts"만 확인).
+
+**6. 체크포인트.** 점검 요청이 없어 carrot-ms 체크포인트는 `cfe5a39` 그대로다. 위 두 커밋은 `cfe5a39` 뒤에 있어 일부 이식 사실만 기록하고 제외/이식 결정으로 정리하지 않았다. 다음 "최신커밋분석"에서 `cfe5a39` 이후를 볼 때 이 두 커밋은 "일부 이식됨"으로 보고 이식하지 않은 부분(`route_speed.py` 등)을 판단한다.
+
+**7. 하지 않은 것.** 테스트 실행(`test_desire_helper.py`, `test_vehicle_speed_camera_control.py`), 줄 단위 대조와 `git apply --check`, `test_desire_helper.py` 본문 읽기, 이식하지 않은 부분의 본문 읽기, ATC 차선변경이 `laneChangeStarting`에 들어가는 경로와 `atc_type` 문자열 생성부(`carrot_serv`) 확인, 기기 설치 커밋 확인, 이 커밋을 만든 대화의 승인·검증 확인. 실차 검증: 미실시(정적 분석).
+
+**8. 열린 항목.** (a) 기기가 `01c05c0b`를 받았는지와 관련 프로세스가 다시 떴는지(파이썬 파일만 바뀌었으나 설치 커밋은 못 봤다). (b) ATC 차선변경 도중 반대 조향 취소가 실차에서 동작하는지, route 목표속도 아래로 내려갈 때 페달을 밟는 동안만 현재 속도를 유지하다가 떼면 경로 목표속도로 돌아오는지 확인(미실시). (c) 이식하지 않은 `route_speed.py` 변경(더 이른 route 감속, 좁은 커브)을 들일지는 사용자 결정이며 승인 없음. 이식 승인 대기 항목은 없다.
+
+**9. 정정/사고.** 0단계 조회 순서가 지침과 반대였다(`cmp`는 했다). 메시지 끝 `DONE: 01c05c0b…`를 push 결과로 해석했고 확인은 `git ls-remote`·fetch로 했다.
+
 ## 336cha (코드 변경 없음, carrot-ryu `44cab899` 그대로, carrot-ms 신규 18건 전부 제외 확정) (Claude, Claude Sonnet 5.5) - carrot-ms `984d670f..cfe5a39` 신규 18건 점검, 체크포인트 `984d670f` -> `cfe5a39`
 
 **배경.** 사용자가 새 대화 시작 지침(저장소 ryujmin97/openpilot, 브랜치 carrot-ryu-note, 지침 문서 경로·raw URL, 4절 확인 순서)과 "최신커밋분석"을 보냈다. 지침 4절 순서 뒤 2절에 따라 carrot-ms 신규 커밋을 점검했다. 보고(18건 전부 제외 제안, 이식 권장 0건, 스크립트 셸을 묻는 질문 포함)에 사용자가 "전부 제외. 파워쉘"이라고 답해 18건 전부 제외 확정과 PowerShell 스크립트 요청으로 해석했다.

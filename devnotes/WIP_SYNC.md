@@ -1,5 +1,13 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-14 (337차) -- 점검 없음, carrot-ryu `01c05c0b`(ATC 차선변경 반대 조향 취소 + route 가속 페달 하한, carrot-ms `8b688ab5`·`37707fd2` 일부 이식) 사후 기록, 체크포인트 `cfe5a39` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `01c05c0b`(`01c05c0b3cbdb354b51662517bcc65c9c6660709`, 부모 `44cab899`, 2026-12-14 16:50:56 KST, 파일 4개 +123/-1: `desire_helper.py` +26/-1, `test_desire_helper.py` +67, `carrot_serv.py` +12, `test_vehicle_speed_camera_control.py` +18)를 GitHub에서 직접 확인해 기록했다(WIP.md 337cha). 이 커밋의 요청·승인·반영 스크립트는 이 세션에서 보지 못했다.
+- 이식 원본(carrot-ms, 둘 다 체크포인트 `cfe5a39`의 자손): `8b688ab5`(`Cancel executing ATC lane changes on countersteer and start route slowing earlier`, ajouatom, 2026-12-13 UTC, 11개 파일 +136/-21)의 `desire_helper.py` 반대 조향 취소 부분과 `37707fd2`(`Fix route braking after pedal release and through compact turns`, ajouatom, 2026-12-12 UTC, 11개 파일 +113/-3)의 `carrot_serv.py` route 가속 하한 부분. 두 원본의 해당 diff 본문을 읽어 형태가 같음을 확인했고 차이(`atc_dashed_count`·`atc_repeat_crossed` 없음, `gas_override_started_at = None` 추가, `atc_lane_change` 속성 선언·기록 포함)는 WIP.md 337cha 5항에 적었다.
+- 이식하지 않은 부분(stat만 확인, 본문 미확인): `route_speed.py`, `carrot_settings.json`, `docs/*`, `AGENTS.md`, `test_route_turn_preview.py`, `test_route_geometry.py`, `test_desire_helper_stalk.py`. 일부러 뺀 것인지 모른다.
+- 체크포인트: `cfe5a39` 유지(전진 없음). 점검 때 carrot-ms HEAD는 `d7d825eb069288ce9cdf1485f1a0480267dfca0c`였고 `cfe5a39..HEAD`는 35건이며 미점검이다. 다음 점검은 `git cat-file -t cfe5a39`로 존재부터 확인하고 `cfe5a39` 이후를 보되(carrot-ms는 재생성되므로) `8b688ab5`·`37707fd2`는 "일부 이식됨"으로 보고 이식하지 않은 부분을 판단한다.
+- 한계: 정적 분석이고 테스트·`git apply --check`·기기·실차 검증은 하지 않았다. 상세는 WIP.md 337cha.
+
 ## 중간 기록: 2026-12-08 (336차) -- carrot-ms `984d670f..cfe5a39` 신규 18건 점검, 전부 제외 확정, 체크포인트 `984d670f` -> `cfe5a39`
 
 - 점검 범위: carrot-ms(`happymaj11r/openpilot`) `984d670f`(`984d670fefc9e50fad957234512f32363ce49ef8`)..`cfe5a39`(`cfe5a39b10c5b7cc0bf6835713e74d000f2b0e3e`) 신규 18건. `984d670f`는 존재하고 `cfe5a39`의 조상이다. 점검 때와 기록 때 HEAD가 `cfe5a39`였고 이후 올라갔을 수 있다. carrot-ryu `44cab899` 트리와 대조했다. 정적 분석이고 `git apply --check`·테스트·기기·실차 검증은 하지 않았다. 상세는 WIP.md 336cha.
