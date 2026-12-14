@@ -1,5 +1,13 @@
 # WIP SYNC
 
+## 중간 기록: 2026-12-15 (338차) -- 점검 없음, carrot-ryu `017eb631`(route 곡률 감속을 carrot-ms `route_speed.py`로 교체, freeze 제거) 사후 기록, 체크포인트 `cfe5a39` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `017eb631`(`017eb631629db2c96c9e9a7eeba4de262c0b773c`, 부모 `01c05c0b`, 2026-12-15 07:57:37 KST, 파일 5개: `carrot_man.py` +71/-117, `route_speed.py` +181 신규, `test_carrot_route_sufficient.py` +147/-33, `test_route_geometry.py` +191 신규, `test_route_turn_preview.py` +133 신규)를 GitHub에서 직접 확인해 기록했다(WIP.md 338cha). 이 커밋의 요청·승인·반영 스크립트는 이 세션에서 보지 못했다.
+- 이식 원본(carrot-ms, 모두 체크포인트 `cfe5a39`의 자손): `route_speed.py`를 바꾼 `eb48d95`(`Preview navigation route turn reductions five seconds earlier`), `f851cf6`(`Improve route curve geometry and distance-based speed planning`), `d3c50ff`(`fix: plan route braking from curve position and speed gap`), `37707fd`, `8b688ab`. carrot-ryu `route_speed.py`가 carrot-ms HEAD `d7d825eb069288ce9cdf1485f1a0480267dfca0c`의 같은 파일과 바이트 단위로 같고(10,483바이트), `test_route_geometry.py`도 같다. `test_route_turn_preview.py`는 carrot-ryu 전용 상태 초기화 4줄만 다르다. `carrot_man.py` 쪽은 carrot-ryu 고유 구조라 줄 단위로 대조하지 않았다.
+- 337차 기록 갱신: `8b688ab5`·`37707fd2`의 `route_speed.py` 부분은 337차에 "이식하지 않음"으로 적었으나 이 커밋으로 반영됐다. 나머지(`carrot_settings.json`, `docs/*`, `AGENTS.md`, `test_desire_helper_stalk.py`)는 이식하지 않은 상태 그대로이고 일부러 뺀 것인지 모른다. `eb48d95`·`f851cf6`·`d3c50ff`는 이전 devnotes에 문자열이 없던 커밋이다.
+- 체크포인트: `cfe5a39` 유지(전진 없음). 점검 때 carrot-ms HEAD는 `d7d825eb069288ce9cdf1485f1a0480267dfca0c`였고 `cfe5a39..HEAD` 35건은 미점검이다. 다음 점검은 `git cat-file -t cfe5a39`로 존재부터 확인하고 위 다섯 커밋은 "`route_speed.py` 부분 반영됨"으로 보고 나머지를 판단한다.
+- 한계: 정적 분석과 샌드박스 테스트(107개 통과, 의존 6개는 모의)이고 `git apply --check`·기기·실차 검증은 하지 않았다. 상세는 WIP.md 338cha.
+
 ## 중간 기록: 2026-12-14 (337차) -- 점검 없음, carrot-ryu `01c05c0b`(ATC 차선변경 반대 조향 취소 + route 가속 페달 하한, carrot-ms `8b688ab5`·`37707fd2` 일부 이식) 사후 기록, 체크포인트 `cfe5a39` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `01c05c0b`(`01c05c0b3cbdb354b51662517bcc65c9c6660709`, 부모 `44cab899`, 2026-12-14 16:50:56 KST, 파일 4개 +123/-1: `desire_helper.py` +26/-1, `test_desire_helper.py` +67, `carrot_serv.py` +12, `test_vehicle_speed_camera_control.py` +18)를 GitHub에서 직접 확인해 기록했다(WIP.md 337cha). 이 커밋의 요청·승인·반영 스크립트는 이 세션에서 보지 못했다.
