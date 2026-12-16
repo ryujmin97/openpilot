@@ -1,5 +1,11 @@
 # WIP SYNC
 
+## 2026-12-17 (341차) -- carrot-ms `b1d0eb02..6ae1dfbb` 신규 9건 전부 제외 확정, 체크포인트 `b1d0eb02` -> `6ae1dfbb`
+
+- 제외(사용자 "제외확정"): `c068e7ba`(ATC 차선 개방 판정, 차선 종류 입력이 CAN-FD 전용), `fffb44eb`(그림자 로그, 기반 없음), `f37f83b8`·`39757f85`·`ca59ee3f`·`6ae1dfbb`(Jetson/eGPU 모델, 기반 없음), `d3bd21b5`·`57206c3f`(Scarab 대응), `187f407b`(웹 설정 문구).
+- 체크포인트: `6ae1dfbbf6f4b644216551bbfbf942bb39624c47`. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 정적 분석. 상세는 WIP.md 341cha. 실차 검증: 미실시.
+
 ## 2026-12-16 (340차) -- carrot-ms `d7d825eb..b1d0eb02` 신규 3건 전부 제외 확정, 체크포인트 `cfe5a39` -> `b1d0eb02`
 
 - 제외(사용자 "제외 확정"): `2e794953`, `d2b21b45`, `b1d0eb02` -- 모두 캐스퍼 EV(`HYUNDAI_CASPER_EV`) SCC/FCA 고장 판정. carrot-ryu에는 기반인 `vehicle_faults.py`·`stockSccFault`가 없다.

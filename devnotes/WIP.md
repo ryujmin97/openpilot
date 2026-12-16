@@ -1,5 +1,22 @@
 # WIP
 
+## 341cha (코드 변경 없음: carrot-ms `b1d0eb02..6ae1dfbb` 신규 9건 제외 확정, 체크포인트 `6ae1dfbb`) (Claude, Claude Sonnet 5.5) - ATC 차선 개방 판정, Jetson/eGPU 모델 커밋 점검
+
+**요청.** 사용자가 새 대화에서 "최신커밋분석"을 요청했고, 9건 제외 제안에 "제외확정"으로 답했다.
+
+**범위.** carrot-ms `b1d0eb02fd073d59db24647b0d2ad075be555fe7..6ae1dfbbf6f4b644216551bbfbf942bb39624c47`, 9건. carrot-ryu HEAD `0b4efb5`.
+
+**제외 9건.**
+- `c068e7ba`: ATC 차선 개방 시 `LaneLineCheck`를 따르고 실선 고정 대기(`ATC_SOLID_HOLD_S`)를 제거.
+- `fffb44eb`: 적신호 접근 시 모델 속도 그림자 로그(제어 미반영). 기반 `signal_stop_prepare_runtime.py`가 없다.
+- `f37f83b8`, `39757f85`, `ca59ee3f`, `6ae1dfbb`: Springbock·Scarab 모델, Jetson/eGPU, Jetlink. 모델 카탈로그·Jetlink·내장 모델 선택 코드가 carrot-ryu에 없다.
+- `d3bd21b5`, `57206c3f`: 모델셀렉터의 Scarab 대응과 기준선 갱신.
+- `187f407b`: 웹 설정 설명 축약과 관련 설정 링크(커밋 설명상 파라미터·제어 변화 없음). 문구 정리라 충돌을 감수할 이득이 없다고 판단.
+
+**`c068e7ba` 확인.** carrot-ryu `desire_helper.py`에도 `atc_line_release`가 `LaneLineCheck=2`의 실선 차단을 지나 차선변경을 시작시키는 구조가 있다. 그러나 `leftLaneLine`/`rightLaneLine`은 현대 `carstate.py`의 `update_canfd`에서만 채워진다. 비 CAN-FD에서는 값이 0이라 `lane_change_available_geom`이 차선 종류로 막히지 않아 이 상황이 생기지 않는다고 읽었다. DH 2015가 비 CAN-FD라는 것은 기기에서 확인하지 않은 가정이다.
+
+**한계.** 9건 모두 원본 패치가 `0b4efb5`에서 `git apply --check`에 실패했다. diff 본문은 `c068e7ba`의 `desire_helper.py`를 읽었고 나머지는 커밋 설명, 변경 파일 목록, 적용 검사로 판단했다. 테스트 실행 없음. 실차 검증: 미실시.
+
 ## 340cha (코드 변경 없음: carrot-ms `d7d825eb..b1d0eb02` 신규 3건 제외 확정, 체크포인트 `b1d0eb02`) (Claude, Claude Sonnet 5.5) - 캐스퍼 EV SCC/FCA 고장 판정 커밋 점검
 
 **요청.** 사용자가 새 대화에서 "최신커밋분석"을 요청했고, 3건 제외 제안에 "제외 확정"으로 답했다.
