@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-16 (340차) -- carrot-ms `d7d825eb..b1d0eb02` 신규 3건 전부 제외 확정, 체크포인트 `cfe5a39` -> `b1d0eb02`
+
+- 제외(사용자 "제외 확정"): `2e794953`, `d2b21b45`, `b1d0eb02` -- 모두 캐스퍼 EV(`HYUNDAI_CASPER_EV`) SCC/FCA 고장 판정. carrot-ryu에는 기반인 `vehicle_faults.py`·`stockSccFault`가 없다.
+- `cfe5a39..d7d825eb` 35건: 2026-12-14 사용자 결정(프로젝트 메모 기록)으로 `8b688ab5`·`37707fd2` 일부만 이식, 나머지 제외. 337·338차의 "미점검" 표기를 이 항목으로 갱신한다. 그 결정 대화와 35건 diff는 이 세션에서 보지 못했다.
+- 체크포인트: `b1d0eb02fd073d59db24647b0d2ad075be555fe7`. 다음 점검은 `git cat-file -t b1d0eb02`로 존재부터 확인한다.
+- 정적 분석. 실차 검증: 미실시.
+
 ## 중간 기록: 2026-12-15 (338차) -- 점검 없음, carrot-ryu `017eb631`(route 곡률 감속을 carrot-ms `route_speed.py`로 교체, freeze 제거) 사후 기록, 체크포인트 `cfe5a39` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `017eb631`(`017eb631629db2c96c9e9a7eeba4de262c0b773c`, 부모 `01c05c0b`, 2026-12-15 07:57:37 KST, 파일 5개: `carrot_man.py` +71/-117, `route_speed.py` +181 신규, `test_carrot_route_sufficient.py` +147/-33, `test_route_geometry.py` +191 신규, `test_route_turn_preview.py` +133 신규)를 GitHub에서 직접 확인해 기록했다(WIP.md 338cha). 이 커밋의 요청·승인·반영 스크립트는 이 세션에서 보지 못했다.
