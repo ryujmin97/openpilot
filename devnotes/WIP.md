@@ -1,5 +1,23 @@
 # WIP
 
+## 339cha (코드 반영 `0b4efb5`: 좌회전 직후 `turnLeft` 재발행 차단, carrot-ms 점검 없음) (Claude, Claude Sonnet 5.5) - 좌회전 직후 직선도로에서 왼쪽으로 가려던 증상의 원인 확정과 수정
+
+**증상(사용자).** `017eb631` 적용 후 실차 주행. 좌회전 때 route 속도는 잘 적용돼 부드럽게 돌았으나, 직선도로에 들어선 뒤에도 차가 좌회전을 시도해 왼쪽 차선을 넘으려 해서 핸들을 잡았다. 사용자가 원인 분석 뒤 "만들어줘"라고 해 수정 스크립트 요청으로 해석했다.
+
+**1. 입력.** `HYUNDAI_GENESIS_541384155f4f8ca5_20261216_075000.zip`(route `00000541--bc77784753` 세그먼트 11, rlog/qcamera, 기록 커밋 `017eb631`). 시각은 첫 carState 기준 초.
+
+**2. 로그 확인.** 29.3초 좌측 깜빡이로 `turnLeft` 발행. 29.75초부터 운전자 토크(+270~330)가 있고, 조향각 45도 초과 1초 뒤인 약 31.0초에 `carControl.latActive`가 꺼졌다(`LatSuspendAngleDeg` 45, `lat_suspend_control`). 31.0~37.7초에는 openpilot 조향이 꺼져 있었다. 37.75초 제어 복귀 때 깜빡이가 아직 켜져 있고 29.6 km/h였으며 `turnLeft`가 다시 발행됐다(38.2초 깜빡이 꺼짐까지). 38~41초 모델 경로가 30 m 앞에서 왼쪽 43~59 m로 꺾였고 `desireState` turnLeft는 약 42.5초까지 1.0이었다. 약 40초에 운전자가 우측 토크(-374)를 줬다.
+
+**3. 원인.** `lateral_active`가 False면 `DesireHelper`가 `maneuver_type`을 none으로 초기화하고, 기존 `turn_disable_count`(조향각 80도 초과 조건)는 설정되지 않았다. 복귀 시 깜빡이 + 30 km/h 미만 + 차선 미검출로 다시 "turn"으로 분류돼 같은 회전의 desire가 한 번 더 나갔다. 실제 `DesireHelper` 코드를 로그 입력으로 재생해 로그 `meta.desire`와 1,197/1,200프레임 일치를 확인했다.
+
+**4. 수정(`0b4efb5`, 부모 `017eb631`, 2개 파일).** `desire_helper.py` +26/-1: 회전 desire를 낸 깜빡이에서 회전 방향 조향각이 45도를 넘었다가 20도 아래(2 m/s 초과)로 돌아오면 `turn_done`으로 보고, 깜빡이를 끄기 전까지 turn desire를 내지 않는다. `test_desire_helper.py` +55: 신규 테스트 5건. 회전 전 정차(latActive False)는 회전 신호를 유지한다.
+
+**5. 검증.** 샌드박스(의존 모의) 테스트 12건 통과, 수정 전 코드에서는 신규 2건 실패. 로그 재생에서 달라진 것은 두 번째 `turnLeft` 9프레임뿐(turnLeft 42 -> 33). 반영 스크립트 `carrot-turn-done-v1.ps1`: 파서 오류 0건(pwsh 7.7.1), 로컬 bare 저장소 일반/CRLF 두 모드 push 성공. 사용자 push 로그 `017eb63..0b4efb5` 뒤 GitHub에서 부모·numstat(26/1, 55/0)·blob 2개 일치를 직접 확인했다.
+
+**6. 한계와 미확인.** 재발행이 없을 때 모델 경로가 직진하는지는 open-loop 재생으로 알 수 없다. 깜빡이를 끄지 않고 같은 방향으로 연달아 두 번 돌면 두 번째에는 turn desire가 나가지 않는다. Windows PowerShell 5.1 실행, 기기 설치 커밋, 실차 검증은 확인하지 않았다(실차 검증: 미실시). carrot-ms는 점검하지 않았고 체크포인트 `cfe5a39` 그대로다.
+
+**7. 정정/사고.** 첫 모의 실행은 얕은 복제에서 시험용 저장소로 push가 거부돼 시작하지 못했고, 같은 트리의 root 커밋으로 다시 만들어 실행했다. 첫 분석 대화는 결론 전에 끊겨 사용자가 그 기록을 붙여 이어받았다. toolkit: `desire_replay/replay_desire.py` 신규.
+
 ## 338cha (코드 변경 없음(이 세션), carrot-ryu `017eb631` 사후 기록, carrot-ms 점검 없음, 체크포인트 `cfe5a39` 유지) (Claude, Claude Sonnet 5.5) - carrot-ryu `017eb631`(route 곡률 감속을 carrot-ms `route_speed.py`로 교체, 경로 소진 freeze 제거)를 GitHub에서 직접 확인하고 샌드박스 테스트를 돌려 기록
 
 **배경.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL, 4절 확인 순서)과 함께 이전 대화의 기록을 붙였다. 그 기록에는 push 출력(`01c05c0b..017eb631  carrot-ryu -> carrot-ryu`, 전체 SHA, 파일 5개 numstat, `DONE: 017eb631629db2c96c9e9a7eeba4de262c0b773c`)과 "기록" 요청, 그리고 같은 요청을 처리하다 사용량 한도에 닿아 끊긴 이전 대화의 작업 로그가 들어 있었다. 이어서 "계속"이라고 했다. 이전 대화가 만든 devnotes 반영 스크립트는 이 세션의 샌드박스에 없고 사용자에게 전달됐는지도 보지 못해, 이 세션은 그 산출물을 쓰지 않고 GitHub에서 처음부터 다시 확인하고 다시 작성했다. 이 커밋을 만든 대화의 요청 원문·이식 승인·반영 스크립트·전달 전 검증은 이 세션에서 보지 못했다. 회차 번호 338cha는 커밋 메시지 끝의 `(338차)`를 따랐고 직전 337cha의 다음 번호와 일치한다.

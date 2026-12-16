@@ -1,5 +1,8 @@
 # Toolkit CHANGELOG
 
+## 2026-12-16 (339차)
+- `desire_replay/replay_desire.py` 신규. route 00000541 세그먼트 11에서 수정 전 1,197/1,200, 수정 후 1,190/1,200(차단한 구간이 로그와 달라짐) 확인.
+
 ## 2026-10-23 (311차 후속)
 - `lead_replay/start_replay.py` 신규(311cha 후속, route 000004bf 세그먼트 77 정지 후 앞차 따라 출발 재생용): `scene76_plan.py`의 `Plan`으로 열린 루프(로그 `aTargetBase`와 RMSE 0.009)와 폐루프(변형 런, `LeadAccelResponse` 레벨, 정차 간격 가정, 조합)를 돌린다. `scene76_plan.py` 수정: `Plan.lar`(기본 0)와 `Plan.ss` 추가(기본 동작은 그대로). 저장 전 `py_compile` 통과, `ol`/`gap`/`combo`/`lar`는 저장 레이아웃 사본에서 재실행해 값 확인(`cl` 제외). README에 311차 후속 추가.
 

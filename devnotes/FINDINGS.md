@@ -1,5 +1,11 @@
 # FINDINGS
 
+## 핵심 발견 75 (339cha) -- 조향 일시중단에서 복귀하면 끝난 회전의 turn desire가 다시 발행됨(carrot-ryu 0b4efb5에서 수정)
+
+**내용**: `lateral_active` False(`lat_suspend_control` 등) 동안 `DesireHelper`가 회전 상태를 초기화한다. 깜빡이가 켜진 채 30 km/h 미만에서 제어가 복귀하면 같은 회전이 새 "turn"으로 분류돼 `turnLeft`/`turnRight`가 다시 나가고, 모델 경로가 직선도로에서 다시 꺾인다(route 00000541 세그먼트 11, 37.75초, 로그 재생 1,197/1,200 일치).
+
+**수정**: 회전 방향 조향각이 45도 초과 후 20도 아래로 돌아오면 깜빡이를 끌 때까지 turn desire 차단. 정적 분석, 단위 테스트, open-loop 재생이며 실차 검증: 미실시.
+
 ## 핵심 발견 74 (267cha) -- 핵심 발견 73 수정 반영: route 충분 판정을 경로 길이 기준으로, freeze 만료 시 낡은 filt를 지움(carrot-ryu 110cff9)
 
 **배경**: 핵심 발견 73의 해결안 1번(길이 기준 판정)과 2번(만료 시 filt None)을 사용자가 승인해 함께 반영했다.

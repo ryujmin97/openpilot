@@ -2,6 +2,10 @@
 
 재사용 가능한 분석/검증 스크립트 목록
 
+## desire_replay/ -- DesireHelper 로그 재생 (339차)
+
+`replay_desire.py <rlog.zst> <schema_dir> <repo_dir> [t_from t_to]`: 실제 `desire_helper.py`를 로그 입력으로 open-loop 재생해 `modelV2.meta.desire`와 비교한다. `repo_dir`만 바꾸면 수정 전/후를 비교한다. 의존: pycapnp, zstandard, numpy. 모델 출력은 로그 값이라 desire 변화 뒤 거동은 재현하지 않는다. 실차 검증 아님.
+
 ## replace_block_template.ps1 -- 코드/devnotes 반영 스크립트의 Replace-Block + git 실행 공통 헬퍼 (133차, 144차에 Invoke-Git 추가)
 
 문자열 블록 치환(Replace-Block)을 쓰는 모든 반영 스크립트가 매번 새로 작성하지 않고
