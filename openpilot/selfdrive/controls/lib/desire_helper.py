@@ -11,11 +11,6 @@ from openpilot.selfdrive.controls.lib.desire_lib.constants import (
 from openpilot.selfdrive.controls.lib.desire_lib.side_state import SideState
 from openpilot.selfdrive.controls.lib.desire_lib.maneuver_classifier import classify_maneuver_type
 
-# 회전 완료 판정: 회전 방향 조향각이 ENTER를 넘었다가 EXIT 아래로 돌아오면 그 회전은 끝난 것으로 본다.
-TURN_DONE_ENTER_ANGLE = 45.0  # deg
-TURN_DONE_EXIT_ANGLE = 20.0   # deg
-TURN_DONE_MIN_SPEED = 2.0     # m/s
-
 
 class DesireHelper:
   def __init__(self):
@@ -36,9 +31,6 @@ class DesireHelper:
     self.turn_desire_state = False
     self.desire_disable_count = 0
     self.turn_disable_count = 0
-    self.turn_blinker = BLINKER_NONE  # turn desire를 낸 깜빡이 방향
-    self.turn_angle_reached = False
-    self.turn_done = False
 
     # per-side states
     self.left = SideState("left")
@@ -52,7 +44,6 @@ class DesireHelper:
     self.carrot_cmd_index_last = 0
     self.atc_type = ""
     self.atc_active = 0  # 0: 없음, 1: ATC 동작, 2: 충돌
-    self.atc_lane_change = False  # 실행 중인 차선변경을 ATC(fork/atc)가 시작했는지
 
     # auto lane change
     self.auto_lane_change_enable = False
@@ -96,21 +87,6 @@ class DesireHelper:
       self.turn_disable_count = int(10.0 / DT_MDL)
     else:
       self.turn_disable_count = max(0, self.turn_disable_count - 1)
-
-  def _update_turn_done(self, carstate, blinker_state):
-    # 조향 일시중단(latActive False)으로 maneuver가 초기화돼도 유지해야 하므로 FSM과 따로 본다.
-    if blinker_state != self.turn_blinker:
-      self.turn_blinker = BLINKER_NONE
-      self.turn_angle_reached = False
-      self.turn_done = False
-    if self.turn_blinker == BLINKER_NONE:
-      return
-
-    angle = carstate.steeringAngleDeg if self.turn_blinker == BLINKER_LEFT else -carstate.steeringAngleDeg
-    if angle > TURN_DONE_ENTER_ANGLE:
-      self.turn_angle_reached = True
-    elif self.turn_angle_reached and angle < TURN_DONE_EXIT_ANGLE and carstate.vEgo > TURN_DONE_MIN_SPEED:
-      self.turn_done = True
 
   # ─────────────────────────────────────────────
   # blinkers/ATC (원본 로직 유지, side 계산은 별개)
@@ -264,7 +240,6 @@ class DesireHelper:
 
     desire_enabled = driver_enabled or atc_enabled
     blinker_state = driver_st if driver_enabled else atc_st
-    self._update_turn_done(carstate, blinker_state)
 
     # 선택된 side (FSM은 이 side만 참고)
     side = self._get_selected_side(blinker_state) if blinker_state in (BLINKER_LEFT, BLINKER_RIGHT) else None
@@ -312,26 +287,8 @@ class DesireHelper:
       self.auto_lane_change_enable = False
       self.next_lane_change = False
 
-    # 반대 조향 시 carrot_serv가 안내를 "canceled"로 먼저 바꾸면 ATC 깜빡이 방향이 사라져
-    # 아래의 반대 토크 cancel이 동작하지 않는다. 실행 중인 ATC 차선변경의 방향으로 판단한다.
-    prev_lane_change_state = self.lane_change_state
-    cancel_atc_change = False
-    if self.atc_lane_change and prev_lane_change_state in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
-      left = self.lane_change_direction == LaneChangeDirection.left
-      right = self.lane_change_direction == LaneChangeDirection.right
-      cancel_atc_change = (
-        (left and self.atc_type == "fork left canceled") or
-        (right and self.atc_type == "fork right canceled") or
-        (carstate.steeringPressed and ((left and carstate.steeringTorque < 0) or (right and carstate.steeringTorque > 0)))
-      )
-    if cancel_atc_change:
-      self.atc_active = 2
-      self.blinker_ignore = True
-      self.next_lane_change = False
-      self.lane_change_ll_prob = 1.0
-
     # ───────────────────────── FSM ─────────────────────────
-    if cancel_atc_change or not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
+    if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or trailer_maneuver_blocked:
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
       self.turn_direction = TurnDirection.none
@@ -372,13 +329,12 @@ class DesireHelper:
       # ─ TURN mode ─
       if desire_enabled and self.maneuver_type == "turn" and self.enable_turn_desires:
         self.lane_change_state = LaneChangeState.off
-        if self.turn_disable_count > 0 or self.turn_done:
+        if self.turn_disable_count > 0:
           self.turn_direction = TurnDirection.none
           self.lane_change_direction = LaneChangeDirection.none
         else:
           self.turn_direction = TurnDirection.turnLeft if blinker_state == BLINKER_LEFT else TurnDirection.turnRight
           self.lane_change_direction = self.turn_direction
-          self.turn_blinker = blinker_state
 
       # ─ Lane change FSM ─
       else:
@@ -477,12 +433,6 @@ class DesireHelper:
               self.next_lane_change = True
             else:
               self.lane_change_state = LaneChangeState.off
-
-    # 차선변경을 시작한 주체는 시작 시점에 한 번만 기록한다(도중에 안내가 사라져도 유지).
-    if self.lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
-      self.atc_lane_change = False
-    elif prev_lane_change_state not in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing):
-      self.atc_lane_change = bool(atc_lane_change_only and self.carrot_lane_change_count == 0)
 
     # timer
     if self.lane_change_state in (LaneChangeState.off, LaneChangeState.preLaneChange):

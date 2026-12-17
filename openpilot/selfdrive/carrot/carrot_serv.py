@@ -558,18 +558,6 @@ class CarrotServ:
         return self.gas_override_speed, "gas"
       return desired_speed, source
 
-    if source == "route":
-      # 경로에는 굽이가 연달아 있어 한 번 밟았다고 감속 전체를 넘기지 않는다.
-      # 페달을 밟는 동안만 현재 속도를 유지하고, 떼면 바로 경로 목표속도를 따른다.
-      override = CS.gasPressed and not CS.brakePressed and CS.vEgo >= 0.1
-      self.gas_override_speed = v_ego_kph if override else 0
-      self.gas_override_started_at = None
-      self.gas_pressed_state = CS.gasPressed
-      self.source_last = source
-      if desired_speed < self.gas_override_speed:
-        return self.gas_override_speed, "gas"
-      return desired_speed, source
-
     # Vehicle speed-camera modes must not change the existing accelerator
     # override behavior for road limits, curves, or other navigation sources.
     if source != self.source_last:
