@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-17 (342차) -- 점검 없음, carrot-ryu `6e6e122`(`017eb631` revert) 사후 기록, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `6e6e1228e00279396d9bf8af70663a53ce016013`(부모 `0b4efb5`, 2026-12-17 13:13:11 KST)이 338차에 들인 `017eb631`(route 곡률 감속을 carrot-ms `route_speed.py`로 교체)을 통째로 되돌렸다. 5개 파일 +150/-723, `017eb631`의 부모 `01c05c0b` 시점 blob과 같음을 GitHub에서 직접 확인했다. 원복 사유는 모른다.
+- 효과: carrot-ryu에 `route_speed.py`와 관련 테스트 2개가 다시 없다. 338차의 "`route_speed.py` 바꾼 carrot-ms 커밋 5건은 반영된 것으로 본다"는 서술은 더 이상 유효하지 않다. 그 5건과 `cfe5a39..d7d825eb`의 판단은 340차 정리(체크포인트 전진)를 그대로 따르고 이 원복으로 바꾸지 않았다. 다시 이식하려면 사용자 결정 후 2절 절차를 따른다.
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 정적 확인. 상세는 WIP.md 342cha. 실차 검증: 미실시.
+
 ## 2026-12-17 (341차) -- carrot-ms `b1d0eb02..6ae1dfbb` 신규 9건 전부 제외 확정, 체크포인트 `b1d0eb02` -> `6ae1dfbb`
 
 - 제외(사용자 "제외확정"): `c068e7ba`(ATC 차선 개방 판정, 차선 종류 입력이 CAN-FD 전용), `fffb44eb`(그림자 로그, 기반 없음), `f37f83b8`·`39757f85`·`ca59ee3f`·`6ae1dfbb`(Jetson/eGPU 모델, 기반 없음), `d3bd21b5`·`57206c3f`(Scarab 대응), `187f407b`(웹 설정 문구).

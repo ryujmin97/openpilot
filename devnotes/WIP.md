@@ -1,5 +1,22 @@
 # WIP
 
+## 342cha (코드 변경 없음: carrot-ryu `6e6e122`(`017eb631` revert) 사후 기록) (Claude, Claude Sonnet 5.5) - route 곡률 감속 교체 원복 확인
+
+**요청.** 사용자가 새 대화 시작 지침과 push 로그(`0b4efb5..6e6e122`, `DONE: 6e6e1228e00279396d9bf8af70663a53ce016013`)만 붙였다. 첫 응답에서 HANDOFF의 HEAD(`0b4efb5`)와 실제 HEAD가 다름을 보고했고(16절), 사용자가 "기록"이라고 답했다. 이 revert의 요청 원문, 승인, 원복 사유, 반영 스크립트, 전달 전 검증은 이 세션에서 보지 못했다. 사유는 모른다.
+
+**직접 확인(GitHub, `git fetch --depth 3 --filter=blob:none`과 SHA 고정 조회).**
+- carrot-ryu HEAD `6e6e1228e00279396d9bf8af70663a53ce016013`, 부모 `0b4efb5`(단일 부모, `0b4efb5`는 조상), 2026-12-17 13:13:11 KST, 작성자 ryujmin97, 메시지 `Revert 017eb631: restore previous route curvature speed logic in carrot_man`(본문 없음).
+- 변경 파일 5개(numstat): `carrot_man.py` 117/71 (blob `10467df` -> `63cdee5`), `route_speed.py` 0/181 삭제, `tests/test_carrot_route_sufficient.py` 33/147 (blob `e688342` -> `b472bcf`), `tests/test_route_geometry.py` 0/191 삭제, `tests/test_route_turn_preview.py` 0/133 삭제. 합계 +150/-723. 모드는 모두 100644.
+- `017eb631`이 건드린 5개 파일의 blob이 `017eb631`의 부모 `01c05c0b`(전체 SHA `01c05c0b3cbdb354b51662517bcc65c9c6660709`) 시점과 같다(`carrot_man.py` `63cdee5`, `test_carrot_route_sufficient.py` `b472bcf`, 나머지 3개는 양쪽 모두 없음). 즉 정확한 revert다.
+- `01c05c0b` 대비 `6e6e122`의 전체 차이는 `desire_helper.py`(+27/-1 규모)와 `test_desire_helper.py`(+55)뿐이고 이는 339cha의 `0b4efb5`다(`git diff --stat` 2개 파일 +81/-1). 339cha 수정은 그대로 남아 있다.
+- `carrot_man.py`는 `py_compile` 통과, BOM 없음, CR 0.
+
+**동작(정적, 338cha 기록에서 옮김).** 338cha에 들였던 carrot-ms `route_speed.py` 기반 곡률 감속(거리 기준 `RouteGeometry`, 속도 기반 시야, `route_turn_speed_preview`)이 빠지고, 그 이전 방식(경로 소진 판정과 freeze·만료, 충분 판정 `route_path_covers_lookahead`가 있는 상태, 267cha 계열)으로 돌아갔다. 338cha 회차의 "새 동작" 서술과 열린 항목 중 route 곡률 감속 관련 부분은 현재 코드에 해당하지 않는다. WIP.md 338cha는 불변이라 고치지 않고 이 회차가 정정한다. 원복된 코드의 세부 동작은 이 세션에서 다시 읽지 않았다.
+
+**carrot-ms 관계.** `route_speed.py`와 그 테스트가 carrot-ryu에 다시 없다. carrot-ms 점검 체크포인트 `6ae1dfbb`는 바꾸지 않았고 점검도 하지 않았다. 338차가 "`route_speed.py`를 바꾼 carrot-ms 커밋 5건(`eb48d95`, `f851cf6`, `d3c50ff`, `37707fd`, `8b688ab`)은 반영된 것으로 본다"고 적은 상태는 이 원복으로 더 이상 유효하지 않다. 해당 커밋들의 제외·이식 판단은 340차에 정리된 대로이고(체크포인트는 전진했다), 이 원복이 그 결정을 바꾼 것은 아니다. 다시 이식할지는 사용자가 정한다.
+
+**한계.** 테스트 실행, `git apply --check`, 줄 단위 대조, 기기 설치 커밋 확인, 실차 검증은 하지 않았다. `carrot_man.py` diff 본문은 읽지 않았고 blob 일치로 revert를 판정했다. 원복 뒤 증상이 해소됐는지는 모른다. 실차 검증: 미실시.
+
 ## 341cha (코드 변경 없음: carrot-ms `b1d0eb02..6ae1dfbb` 신규 9건 제외 확정, 체크포인트 `6ae1dfbb`) (Claude, Claude Sonnet 5.5) - ATC 차선 개방 판정, Jetson/eGPU 모델 커밋 점검
 
 **요청.** 사용자가 새 대화에서 "최신커밋분석"을 요청했고, 9건 제외 제안에 "제외확정"으로 답했다.
