@@ -89,6 +89,15 @@ GAS_OVERRIDE_TIMEOUT_S = 15.0
 # 후보가 아예 배제되어 실제 도로 곡선 감속이 통째로 빠지는 문제가 확인되어(핵심 발견 62)
 # 안내 지점 정보에 대한 의존을 전부 제거했다.
 
+# route(내비 경로 곡률) 목표속도가 너무 낮게 적용되어, 설정 MapTurnSpeedFactor(경로턴속도반영비율)를
+# 100%로 둔 값이 예전 145% 설정과 같은 속도가 되도록 기본 배율을 곱한다. route 속도에만 쓰는 계수다
+# (carrot_man._route_curve_speed와 update_navi가 같은 self.mapTurnSpeedFactor를 쓰므로 한 곳에서만 바꾼다).
+ROUTE_TURN_SPEED_BASE_SCALE = 1.45
+
+
+def map_turn_speed_factor(setting_percent):
+  return float(setting_percent) * 0.01 * ROUTE_TURN_SPEED_BASE_SCALE
+
 
 class CarrotServ:
   def __init__(self):
@@ -244,7 +253,7 @@ class CarrotServ:
     self.autoNaviSpeedDecelRate = float(self.params.get_int("AutoNaviSpeedDecelRate")) * 0.01
     self.autoNaviCountDownMode = self.params.get_int("AutoNaviCountDownMode")
     self.turnSpeedControlMode= self.params.get_int("TurnSpeedControlMode")
-    self.mapTurnSpeedFactor= self.params.get_float("MapTurnSpeedFactor") * 0.01
+    self.mapTurnSpeedFactor= map_turn_speed_factor(self.params.get_float("MapTurnSpeedFactor"))
 
     self.autoTurnControlSpeedTurn = self.params.get_int("AutoTurnControlSpeedTurn")
     self.autoTurnMapChange = self.params.get_int("AutoTurnMapChange")
