@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-17 (346차) -- 점검 없음, carrot-ryu `42dfcd4`(route 목표속도 기본 배율 1.45 -> 1.20) 기록, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 요청("120%로 바꿔서 코딩")으로 carrot-ryu `5dd7e3f` 위에 커밋 1개 `42dfcd41a4394ddd90668b0067ccd77ac51e0f80`(2026-12-17 15:17:41 KST, `carrot_serv.py` +2/-2, `test_route_turn_speed_scale.py` +5/-5)를 반영했고 GitHub에서 부모·numstat·blob·`py_compile`을 직접 확인했다.
+- 효과: carrot-ryu 고유 값이다(carrot-ms에 대응 커밋 없음). `ROUTE_TURN_SPEED_BASE_SCALE`(`carrot_serv.py`)가 1.45에서 1.20이 돼 설정 100%의 route 목표속도 배율이 약 17% 낮아진다. carrot-ms가 `MapTurnSpeedFactor`나 `carrot_serv.py`의 해당 부분을 바꾸면 이식 전에 이 상수와 `map_turn_speed_factor` 함수부터 대조한다.
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 정적 확인. 상세는 WIP.md 346cha. 실차 검증: 미실시.
+
 ## 2026-12-17 (345차) -- 점검 없음, carrot-ryu `5dd7e3f`(`01c05c0b`·`017eb631` 재이식, route 145% 기준 배율) 사후 기록, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `fe1f69b..5dd7e3f` 커밋 3개(`07b0ed1`, `7008281`, `5dd7e3f`, 2026-12-17 14:16 KST)가 올라갔고 GitHub에서 numstat·blob·`py_compile`을 직접 확인했다. 만든 대화의 요청·승인·스크립트는 보지 못했다.

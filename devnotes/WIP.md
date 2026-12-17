@@ -1,5 +1,28 @@
 # WIP
 
+## 346cha (코드 변경 있음: carrot-ryu `5dd7e3f` -> `42dfcd4`) (Claude, Claude Sonnet 5.5) - route 목표속도 기본 배율 1.45 -> 1.20
+
+**요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 345cha의 145% 반영 설명(`carrot_serv.py`에서 `MapTurnSpeedFactor` 설정값에 1.45를 곱함, 설정 100%가 예전 145% 설정과 같은 속도, route 속도에만 적용, 설정 범위 50~300%는 그대로라 실제 배율 0.725~4.35)을 붙이고 "이걸 120%로 바꿔서 코딩해줘. Termix"라고 했다. "Termix"는 Termux로 해석해 Termux bash 스크립트로 전달했다.
+
+**4절 0단계.** 사용자 프롬프트의 브랜치 raw URL본(지침 v2)을 먼저 받고 `git ls-remote`로 note `d238630`을 얻어 SHA 고정본과 `cmp`로 일치(49,324바이트)를 확인했다(지침과 반대 순서). HANDOFF.md는 SHA 고정본으로 읽었다. 첫 응답에서 "지침 문서 확인함(v2, note 커밋 d238630)"을 보고했다. carrot-ryu HEAD `5dd7e3f`는 HANDOFF와 같았다.
+
+**변경(코드 읽기, 5dd7e3f 기준).** `5dd7e3f`는 `carrot_serv.py`에 상수 `ROUTE_TURN_SPEED_BASE_SCALE = 1.45`와 함수 `map_turn_speed_factor(setting_percent) = float(setting_percent) * 0.01 * ROUTE_TURN_SPEED_BASE_SCALE`를 넣고 `self.mapTurnSpeedFactor`가 이 함수를 쓰게 했다. 이번에는 상수 값과 그 위 주석 한 줄, 테스트 기대값만 바꿨다:
+1. `carrot_serv.py` +2/-2: 주석 "예전 145% 설정" -> "예전 120% 설정", `ROUTE_TURN_SPEED_BASE_SCALE = 1.45` -> `1.20`. blob `0be5655` -> `fd665f0`.
+2. `tests/test_route_turn_speed_scale.py` +5/-5: 테스트 이름 두 개의 145 -> 120, 기본값 단언 1.45 -> 1.2(두 곳), 매개변수 기대값 `(50, .725), (80, 1.16), (100, 1.45), (145, 2.1025), (300, 4.35)` -> `(50, .6), (80, .96), (100, 1.2), (145, 1.74), (300, 3.6)`. 매개변수의 설정 입력값 145는 설정 입력 케이스라 그대로 뒀다. blob `a1a69eb` -> `8f62118`.
+3. 설정 JSON(`carrot_settings.json`)의 `MapTurnSpeedFactor` 항목(제목 "경로턴속도반영비율(100%)", 범위 50~300, 기본 100)에는 145 표기가 없어 바꾸지 않았다. `docs/` 안의 설명 본문은 읽지 않았다.
+
+**효과(정적).** 설정 100%의 배율이 1.45에서 1.20으로 낮아져 route 목표속도가 약 17% 낮아진다(커브에서 더 일찍/많이 감속하는 방향). 설정 범위는 그대로라 실제 배율 범위는 0.6~3.6이다. 기기에 저장된 `MapTurnSpeedFactor` 값은 모른다(145였다면 배율 2.1025 -> 1.74). 이 계수가 route에만 쓰인다는 것은 `5dd7e3f`의 주석·커밋 메시지 주장이고, 사용처를 줄 단위로만 확인했다(`carrot_man.py` 671행 `factor = max(.01, self.carrot_serv.mapTurnSpeedFactor)`, `carrot_serv.py` 1521행 `route_speed = max(route_speed * self.mapTurnSpeedFactor, ...)`, 본문 미읽음).
+
+**반영.** Termux bash 스크립트 `carrot-route-scale-120-v1.sh`(clone `--filter=blob:none --no-checkout` 뒤 `git reset`, HEAD `5dd7e3f`·변경 전 blob 두 개·앵커 7개 각 1회·변경 후 blob·numstat·모드를 모두 확인한 뒤에만 commit/push, force 없음)를 사용자가 실행했고 push 로그 `5dd7e3f..42dfcd4`와 `DONE: 42dfcd41a4394ddd90668b0067ccd77ac51e0f80`을 보냈다.
+
+**직접 확인(GitHub).** `git ls-remote`로 carrot-ryu `42dfcd4`, note `d238630`(변화 없음). blobless depth 3 fetch로: 부모 `5dd7e3f`(단일 부모), 2026-12-17 15:17:41 KST, 메시지 `carrot_serv: route 목표속도 기본 배율을 1.45에서 1.20으로 변경 (설정 100% = 기존 120%, route 속도에만 적용)`, numstat 2/2와 5/5, `diff-tree --raw` 모드 100644 유지와 blob(`0be5655 -> fd665f0`, `a1a69eb -> 8f62118`), 트리 파일 수 5,477 그대로, 두 파일 CR 0·BOM 없음, 95행 `ROUTE_TURN_SPEED_BASE_SCALE = 1.20`과 93행 주석, `carrot_serv.py` `py_compile` 통과, SHA 고정 raw의 `carrot_serv.py` 해시가 `fd665f0`과 일치.
+
+**전달 전 검증(샌드박스).** `bash -n` 통과, 첫 3바이트 `23 21 2f`(BOM 없음), clone에 `core.autocrlf=false`, `trap`으로 임시 폴더 삭제, force 없음, CR 0. 앵커 7개가 5dd7e3f 원본에서 각 1회. 로컬 bare 저장소 모의 실행(원본과 URL·EXPECT_HEAD 두 줄만 다른 사본): 일반 체크아웃과 `core.eol=crlf` 재현 모두 +2/-2, +5/-5와 blob 일치로 통과, base가 달라진 경우와 변경 전 blob이 다른 경우는 중단되고 원격 변화 없음, 치환부 단독 시험에서 앵커 0회·2회·CR 포함은 모두 중단. 새 테스트 기대값은 pytest 대신 `carrot_serv.py`에서 상수와 함수를 추출해 5개 설정값(50/80/100/145/300%)의 배율 0.6/0.96/1.2/1.74/3.6을 계산으로 확인했다. 한계: 실제 Termux 실행이 아니고, 이 샌드박스는 저장소 설정을 일부 무시한다.
+
+**하지 않은 것.** pytest 실행, 기기가 `42dfcd4`를 받았는지와 carrot_man 재시작 확인, 기기 저장 `MapTurnSpeedFactor` 값 확인, 사용처 본문 읽기, `docs/` 설명 본문 읽기, 고속도로 주행감(343cha 사유) 재확인. 정정/사고: 0단계 조회 순서가 지침과 반대였다(`cmp`는 했다). 실차 검증: 미실시.
+
+**열린 항목.** (a) 기기가 `42dfcd4`를 받고 `carrot_man`이 다시 떴는지. (b) 기기의 `MapTurnSpeedFactor` 저장값(설정 UI), 그 값 기준 실제 배율. (c) 배율이 낮아져 route 감속이 더 일찍 걸리는데 주행감이 적절한지 새 주행 로그로 확인(343cha가 고속도로 주행감을 이유로 route 코드를 되돌렸던 이력이 있다). (d) 1.20이 최종값인지는 사용자가 실주행으로 판단한다(바꾸려면 같은 상수 한 줄). carrot-ms는 체크포인트 `6ae1dfbb` 이후만 점검한다.
+
 ## 345cha (코드 변경 있음: carrot-ryu `fe1f69b` -> `5dd7e3f`, 이 세션이 만든 커밋이 아니라 사후 기록) (Claude, Claude Sonnet 5.5) - `01c05c0b`·`017eb631` 재이식과 route 목표속도 145% 기준 배율
 
 **요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 push 결과(`fe1f69b..5dd7e3f  HEAD -> carrot-ryu`, 커밋 3줄 `5dd7e3f`·`7008281`·`07b0ed1`, 마지막 줄 `DONE: 5dd7e3f641893e0be1d2d4f8018f0ee6d31c905d`)를 붙이고 "기록"이라고만 했다. 이 커밋 3개를 만든 대화의 요청 원문, 승인, 반영 스크립트, 전달 전 검증, 재이식 사유는 이 세션에서 보지 못했다. 셸은 지정되지 않았다. 붙여 준 화면의 `~ $` 프롬프트와 343cha·344cha가 Termux였던 점으로 Termux bash로 전달했다(가정).
