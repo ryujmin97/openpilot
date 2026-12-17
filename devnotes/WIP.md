@@ -1,5 +1,27 @@
 # WIP
 
+## 345cha (코드 변경 있음: carrot-ryu `fe1f69b` -> `5dd7e3f`, 이 세션이 만든 커밋이 아니라 사후 기록) (Claude, Claude Sonnet 5.5) - `01c05c0b`·`017eb631` 재이식과 route 목표속도 145% 기준 배율
+
+**요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 push 결과(`fe1f69b..5dd7e3f  HEAD -> carrot-ryu`, 커밋 3줄 `5dd7e3f`·`7008281`·`07b0ed1`, 마지막 줄 `DONE: 5dd7e3f641893e0be1d2d4f8018f0ee6d31c905d`)를 붙이고 "기록"이라고만 했다. 이 커밋 3개를 만든 대화의 요청 원문, 승인, 반영 스크립트, 전달 전 검증, 재이식 사유는 이 세션에서 보지 못했다. 셸은 지정되지 않았다. 붙여 준 화면의 `~ $` 프롬프트와 343cha·344cha가 Termux였던 점으로 Termux bash로 전달했다(가정).
+
+**16절 괴리.** HANDOFF의 carrot-ryu HEAD `fe1f69b`와 실제 HEAD(`git ls-remote` = `5dd7e3f641893e0be1d2d4f8018f0ee6d31c905d`)가 달랐다. 아래 3개 커밋은 devnotes에 기록이 없었다.
+
+**직접 확인(GitHub).** blobless depth 6 fetch의 `git log`, `git show --numstat`, `git diff --raw fe1f69b 5dd7e3f`:
+1. `07b0ed13356be28b85a60246ac13636570b06634`, 2026-12-17 14:16:35 KST, 부모 `fe1f69b`(단일 부모), 메시지 `controls: cancel executing ATC lane change on countersteer; route gas floor only while pedal held (port of carrot-ms 8b688ab5, 37707fd2 parts) - re-apply 01c05c0b`. 파일 4개: `desire_helper.py` 26/1, `test_desire_helper.py` 67/0, `carrot_serv.py` 12/0, `test_vehicle_speed_camera_control.py` 18/0. 파일과 줄 수가 337cha 기록의 `01c05c0b`(+123/-1, 같은 4개 파일)와 같고, `test_vehicle_speed_camera_control.py`의 최종 blob `cc3c950`도 337cha 기록과 같다.
+2. `7008281a4dbb6e65a991c83436e6be4af2b555b4`, 14:16:36 KST, 부모 `07b0ed1`, 메시지 `carrot_man: route 곡률 감속을 carrot-ms route_speed(거리 기준 물리식)로 교체, freeze 제거 (338차 017eb631 재적용)`. 파일 5개: `carrot_man.py` 71/117, `route_speed.py` 181/0 신규, `test_carrot_route_sufficient.py` 147/33, `test_route_geometry.py` 191/0 신규, `test_route_turn_preview.py` 133/0 신규. 다섯 blob(`10467df`, `9ae9413`, `e688342`, `ac0f0d5`, `042a4ba`)이 338cha 기록의 `017eb631` 때 blob과 같다. 즉 `017eb631`이 건드린 5개 파일 내용이 그대로 돌아왔다(기록된 blob과의 비교이고 `017eb631` 자체를 다시 받아 대조하지는 않았다).
+3. `5dd7e3f641893e0be1d2d4f8018f0ee6d31c905d`, 14:16:36 KST, 부모 `7008281`, 메시지 `carrot_serv: route 목표속도를 경로턴속도반영비율 145% 기준으로 (설정 100% = 기존 145%, route 속도에만 적용)`. 파일 2개: `carrot_serv.py` 10/1, 신규 `test_route_turn_speed_scale.py` 13/0(blob `a1a69eb`). 이 커밋은 새 내용이며 diff 본문 전체를 읽었다.
+4. `fe1f69b..5dd7e3f` 전체: 파일 10개, 모드 100644, 신규 4개(`route_speed.py`, `test_route_geometry.py`, `test_route_turn_preview.py`, `test_route_turn_speed_scale.py`). 최종 blob: `carrot_man.py` `10467df`, `carrot_serv.py` `0be5655`, `desire_helper.py` `0c27a19`, `test_desire_helper.py` `1443073`. 10개 `.py` 전부 `py_compile` 통과, 첫 3바이트가 BOM(EF BB BF)이 아님, CR 0.
+
+**5dd7e3f 동작(정적, diff 본문 읽음).** `carrot_serv.py`에 `ROUTE_TURN_SPEED_BASE_SCALE = 1.45`와 `map_turn_speed_factor(setting_percent) = float(setting) * 0.01 * 1.45`를 추가했고 `self.mapTurnSpeedFactor`가 이 함수를 쓴다(기존은 `get_float("MapTurnSpeedFactor") * 0.01`). 설정 100%가 이제 배율 1.45로 예전 145% 설정과 같다. 신규 테스트가 50 -> 0.725, 80 -> 1.16, 100 -> 1.45, 145 -> 2.1025, 300 -> 4.35를 고정한다. 주의: 저장된 `MapTurnSpeedFactor` 값은 그대로이므로 예전에 145로 두었다면 이제 배율이 2.1025가 된다(기기의 저장값은 보지 못했다). `mapTurnSpeedFactor` 사용처는 grep으로 `carrot_man.py` 671행(`max(.01, ...)`)과 `carrot_serv.py` 1521행(`route_speed * factor`를 `autoCurveSpeedLowerLimit`과 max)의 두 곳이고 주변 본문은 읽지 않았다. 커밋 메시지와 주석의 "route 속도에만 적용"은 이 세션이 확인하지 못했다.
+
+**343cha 이후 흐름.** 343cha(`b2fbcda`)가 사유 "라우트 코드가 고속도로에서 주행감이 좋지 않음"으로 트리를 `44cab899`로 복원했고(`01c05c0b`와 `0b4efb5`가 빠짐, `017eb631`은 342cha 기록대로 `6e6e122`가 이미 되돌림), 344cha가 `0b4efb5`를 다시 넣었다. 이번 3개로 `01c05c0b`와 `017eb631`의 내용도 다시 들어와, 파일 내용 기준 현재 코드는 `44cab899` + `0b4efb5` + `01c05c0b` + `017eb631` + route 145% 배율이다. 343cha·342cha의 "빠졌다" 서술은 현재 코드에 해당하지 않는다(WIP.md는 불변이라 고치지 않는다). 다시 넣은 이유와 고속도로 주행감 문제가 이 조합에서 해소됐는지는 이 세션이 모르고, 145% 배율이 그 문제와 관련 있는지도 모른다.
+
+**하지 않은 것.** pytest 실행, `07b0ed1`·`7008281` diff 본문 읽기(이전 기록의 blob·줄 수와 일치하는 것으로만 판정), `git apply --check`, 기기 설치 커밋과 프로세스 재시작 확인, 저장된 `MapTurnSpeedFactor` 확인, `mapTurnSpeedFactor` 사용처 본문 확인. 실차 검증: 미실시. 정적 확인이다.
+
+**정정/사고.** 4절 0단계 순서가 지침과 반대였다. 사용자 프롬프트의 raw 브랜치 URL본을 먼저 받고 이어서 `git ls-remote`로 note `143046a`를 얻어 HANDOFF.md는 SHA 고정본으로 읽었다. 지침 문서의 SHA 고정본은 받지 않아 `cmp`도 하지 못했다(지침 본문은 v2).
+
+**다음 작업.** (a) 기기가 `5dd7e3f`를 받았는지, 관련 프로세스(controlsd, carrot_man) 재시작 여부 확인. (b) 고속도로 주행감 확인(343cha의 사유가 이 조합에서 남는지). 같은 증상이 있으면 로그로 구간을 분석한다. (c) `MapTurnSpeedFactor` 저장값 확인(145였다면 배율 2.1025). (d) `mapTurnSpeedFactor` 두 사용처가 route에만 쓰이는지 확인. carrot-ms는 `6ae1dfbb` 이후만 점검한다. 아카이브 `carrot-ryu-v5`는 사용자가 지정할 때만 만든다.
+
 ## 344cha (코드 변경 있음: carrot-ryu `b2fbcda` -> `fe1f69b`, 339차 `0b4efb5` 재이식) (Claude, Claude Sonnet 5.5) - 339차 turn desire 재발행 차단 재이식
 
 **요청.** 사용자가 새 대화 시작 지침과 함께 "0b4efb5 (12/16): 좌회전 직후 turnLeft 재발행 차단 (339차). 현재 커밋에 339차 커밋은 이식하고싶은데. 그대로 이식가능한지 분석하고 코드 만들어줘. Termux"라고 요청했다. 343cha가 트리를 `44cab899`로 복원하면서 빠진 `0b4efb5`만 다시 넣는 요청이다. `01c05c0b`(ATC 반대 조향 취소, route 목표속도 가속 페달 하한)는 요청에 없어 이식하지 않았다. 고속도로 주행감 문제와의 관계는 사용자가 말하지 않았다. 사용자가 push 후 "푸시완료 기록"이라고 했고, 이 세션은 push 로그를 보지 못해 GitHub에서 직접 확인했다.

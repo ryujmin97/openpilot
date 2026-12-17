@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-17 (345차) -- 점검 없음, carrot-ryu `5dd7e3f`(`01c05c0b`·`017eb631` 재이식, route 145% 기준 배율) 사후 기록, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. carrot-ryu `fe1f69b..5dd7e3f` 커밋 3개(`07b0ed1`, `7008281`, `5dd7e3f`, 2026-12-17 14:16 KST)가 올라갔고 GitHub에서 numstat·blob·`py_compile`을 직접 확인했다. 만든 대화의 요청·승인·스크립트는 보지 못했다.
+- 효과: carrot-ms `8b688ab5`·`37707fd2` 일부 이식분(`01c05c0b`)과 `017eb631`(carrot-ms `route_speed.py` 교체)이 파일 내용 기준으로 다시 carrot-ryu에 들어왔다. 343차의 "`01c05c0b`가 빠졌다"와 342차의 "`017eb631`이 되돌려졌다" 서술은 현재 코드에 해당하지 않는다. `5dd7e3f`는 carrot-ryu 자체 변경이다(`MapTurnSpeedFactor` 100%가 배율 1.45).
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다. 344차 이후 carrot-ms 점검은 없었다.
+- 정적 확인. 상세는 WIP.md 345cha. 실차 검증: 미실시.
+
 ## 2026-12-17 (344차) -- 점검 없음, carrot-ryu `fe1f69b`(339차 `0b4efb5` turn desire 재발행 차단 재이식) 기록, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 요청으로 carrot-ryu `fe1f69b0d2ae40d84d0edd81d5cd4ed08e64a17a`(부모 `b2fbcda`, 2026-12-17 13:46:03 KST)이 올라갔고, `desire_helper.py` 26/1과 `test_desire_helper.py` 55/0, blob 두 개가 기대값과 같음을 GitHub에서 직접 확인했다. carrot-ms 커밋 이식이 아니라 carrot-ryu 자체 커밋(`0b4efb5`, 339차)의 재이식이다.
