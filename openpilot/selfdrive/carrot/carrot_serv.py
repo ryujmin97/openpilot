@@ -90,9 +90,9 @@ GAS_OVERRIDE_TIMEOUT_S = 15.0
 # 안내 지점 정보에 대한 의존을 전부 제거했다.
 
 # route(내비 경로 곡률) 목표속도가 너무 낮게 적용되어, 설정 MapTurnSpeedFactor(경로턴속도반영비율)를
-# 100%로 둔 값이 예전 145% 설정과 같은 속도가 되도록 기본 배율을 곱한다. route 속도에만 쓰는 계수다
+# 100%로 둔 값이 예전 120% 설정과 같은 속도가 되도록 기본 배율을 곱한다. route 속도에만 쓰는 계수다
 # (carrot_man._route_curve_speed와 update_navi가 같은 self.mapTurnSpeedFactor를 쓰므로 한 곳에서만 바꾼다).
-ROUTE_TURN_SPEED_BASE_SCALE = 1.45
+ROUTE_TURN_SPEED_BASE_SCALE = 1.20
 
 
 def map_turn_speed_factor(setting_percent):
