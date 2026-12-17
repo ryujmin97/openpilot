@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-17 (344차) -- 점검 없음, carrot-ryu `fe1f69b`(339차 `0b4efb5` turn desire 재발행 차단 재이식) 기록, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 요청으로 carrot-ryu `fe1f69b0d2ae40d84d0edd81d5cd4ed08e64a17a`(부모 `b2fbcda`, 2026-12-17 13:46:03 KST)이 올라갔고, `desire_helper.py` 26/1과 `test_desire_helper.py` 55/0, blob 두 개가 기대값과 같음을 GitHub에서 직접 확인했다. carrot-ms 커밋 이식이 아니라 carrot-ryu 자체 커밋(`0b4efb5`, 339차)의 재이식이다.
+- 효과: 343차가 적은 "`0b4efb5`가 빠졌다"는 해소된다. `01c05c0b`(carrot-ms `8b688ab5`·`37707fd2` 일부 이식분)는 계속 빠져 있고 343차의 해당 서술은 그대로 유효하다.
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 정적 확인. 상세는 WIP.md 344cha. 실차 검증: 미실시.
+
 ## 2026-12-17 (343차) -- 점검 없음, carrot-ryu `b2fbcda`(트리를 `44cab899`와 동일하게 복원) 기록, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 요청(12월 13일자 코드로 원복, 사유: route 코드가 고속도로에서 주행감이 좋지 않음)으로 carrot-ryu `b2fbcda484643b9bb76793e5b875a57f158c6299`(부모 `6e6e122`, 2026-12-17 13:32:13 KST)이 올라갔고, 그 트리가 12월 13일 시점 마지막 커밋 `44cab899`와 같음을 GitHub에서 직접 확인했다. 4개 파일 추가 2/삭제 204.

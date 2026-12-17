@@ -1,5 +1,21 @@
 # WIP
 
+## 344cha (코드 변경 있음: carrot-ryu `b2fbcda` -> `fe1f69b`, 339차 `0b4efb5` 재이식) (Claude, Claude Sonnet 5.5) - 339차 turn desire 재발행 차단 재이식
+
+**요청.** 사용자가 새 대화 시작 지침과 함께 "0b4efb5 (12/16): 좌회전 직후 turnLeft 재발행 차단 (339차). 현재 커밋에 339차 커밋은 이식하고싶은데. 그대로 이식가능한지 분석하고 코드 만들어줘. Termux"라고 요청했다. 343cha가 트리를 `44cab899`로 복원하면서 빠진 `0b4efb5`만 다시 넣는 요청이다. `01c05c0b`(ATC 반대 조향 취소, route 목표속도 가속 페달 하한)는 요청에 없어 이식하지 않았다. 고속도로 주행감 문제와의 관계는 사용자가 말하지 않았다. 사용자가 push 후 "푸시완료 기록"이라고 했고, 이 세션은 push 로그를 보지 못해 GitHub에서 직접 확인했다.
+
+**이식 가능성 분석.** `0b4efb5`의 patch를 현재 HEAD `b2fbcda`(= `44cab899` 트리)의 파일에 `git apply --check`로 대 보았다. `desire_helper.py`의 5개 변경은 줄 번호 -1, -1, -19 이동만으로 통과했다(-19는 원복으로 빠진 `01c05c0b`의 ATC 코드 때문이며 339차 변경과 겹치지 않는다). `test_desire_helper.py`는 patch가 실패했다. 원본 patch가 `01c05c0b`가 추가한 테스트(`test_driver_change_ignores_atc_cancel_cue`, 149행 부근) 뒤에 붙는 형태인데 현재 테스트 파일은 84행이고 그 테스트가 없기 때문이다. 새 클래스 `TestDesireHelperTurnDone`은 그 앞 테스트에 의존하지 않아 파일 끝에 그대로 붙였다. 소스 변경 내용은 원본과 같고 테스트 배치만 다르다.
+
+**검증(샌드박스, 정적).** 의존 모듈(cereal log, realtime, params, constants, modeld constants)을 모의하고 실제 `desire_lib` 4개 파일과 `side_state` 의존 파일을 SHA 고정으로 받아 pytest를 실행했다. 기존 2개 + 신규 5개 = 7개 통과. 소스 변경을 빼면 신규 5개 중 2개(`test_turn_is_not_reissued_after_lateral_suspend`, `test_right_turn_is_not_reissued`)가 실패한다(나머지 3개는 동작이 바뀌지 않아야 한다는 보호 테스트). `py_compile` 통과.
+
+**반영.** 스크립트 `carrot-turn339-port-v1.sh`(Termux bash)가 carrot-ryu 위에 새 커밋 1개를 쌓았다. 치환 블록 5개와 테스트 추가를 각각 정확히 1회 매치로 적용하고, 대상 두 파일의 HEAD blob이 `7e3d90c5`/`6973a86b`가 아니면 중단하며, 결과 blob이 `082133c1`/`a609a00e`가 아니면 commit 전에 중단한다. 전달 전 검증: `bash -n` 통과, CR 0건, 로컬 bare 저장소에서 일반 체크아웃과 CRLF 체크아웃(`core.eol=crlf`, `* text=auto`) 두 방식 모두 끝까지 실행해 결과 blob과 numstat이 기대값과 같음을 확인, base를 바꾼 저장소에서는 안전 중단(exit 2)됨을 확인. 이 검증은 Termux 실제 실행이 아니다.
+
+**직접 확인(GitHub).** `git ls-remote`로 carrot-ryu HEAD = `fe1f69b0d2ae40d84d0edd81d5cd4ed08e64a17a`. API 조회로 부모는 `b2fbcda484643b9bb76793e5b875a57f158c6299`(단일 부모), 2026-12-17 04:46:03 UTC(13:46:03 KST), 메시지 `desire_helper: 회전을 마친 깜빡이에서 turn desire 재발행 차단 (339차 재이식)`, 트리 `81fd4295f571a46652b240abc42dbc1519b554d9`. 변경 파일 2개: `desire_helper.py` 26/1(blob `082133c1e2bcff532bbe573f50fb0a5a6b34eaad`), `test_desire_helper.py` 55/0(blob `a609a00ed6f7a25eec57582bffed1f23b8c528d6`). 두 blob이 스크립트의 기대값과 일치한다. SHA 고정 raw 두 파일을 받아 `py_compile` 통과와 `git hash-object` 일치를 확인했다.
+
+**효과.** 회전 방향 조향각이 45도를 넘었다가 20도 아래로 돌아오고 속도가 2 m/s를 넘으면 회전이 끝난 것으로 보고, 같은 깜빡이가 켜져 있는 동안 `turnLeft`/`turnRight`를 다시 내지 않는다. 깜빡이를 끄면 다시 활성화된다. 343cha가 적은 "`0b4efb5`가 빠졌다"는 이 회차로 해소된다(343cha 서술은 불변이라 고치지 않는다). `01c05c0b`의 ATC 반대 조향 취소와 route 목표속도 가속 페달 하한은 여전히 빠져 있다. `carrot_man.py`는 바뀌지 않았다.
+
+**한계.** 이 세션은 사용자의 요청 의도 외에 `0b4efb5`의 원 증상 로그(FINDINGS 핵심 발견 75)를 다시 읽지 않았다. 모의 환경 pytest만 했고 실제 의존 모듈 환경 테스트, 기기 설치 커밋 확인은 하지 않았다. 기기는 carrot-ryu를 받은 뒤 controlsd가 다시 떠야 적용된다. 실차 검증: 미실시.
+
 ## 343cha (코드 변경 있음: carrot-ryu `6e6e122` -> `b2fbcda`, 트리를 `44cab899`(2026-12-07)와 동일하게 복원) (Claude, Claude Sonnet 5.5) - 12월 13일자 코드로 원복
 
 **요청.** 사용자가 새 대화 시작 지침과 함께 "26년12월13일자 코드로 원복해줘. 이유는 라우트 코드가 고속도로에서 주행감이 좋지 않음. 그래서 저시점의 커밋으로 동일하게 원복해줘. Termix"라고 요청했다. "Termix"는 Termux로 해석했다. 구체적인 증상 로그나 구간은 주지 않았다. 이 요청 뒤 `6e6e122`(342cha가 기록한 `017eb631` revert)가 이미 HEAD였고, 그 revert의 사유(342cha에서는 모른다고 적음)가 이 요청의 사유와 같은지는 사용자가 말하지 않았다.
