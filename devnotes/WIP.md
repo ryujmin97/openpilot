@@ -1,5 +1,26 @@
 # WIP
 
+## 343cha (코드 변경 있음: carrot-ryu `6e6e122` -> `b2fbcda`, 트리를 `44cab899`(2026-12-07)와 동일하게 복원) (Claude, Claude Sonnet 5.5) - 12월 13일자 코드로 원복
+
+**요청.** 사용자가 새 대화 시작 지침과 함께 "26년12월13일자 코드로 원복해줘. 이유는 라우트 코드가 고속도로에서 주행감이 좋지 않음. 그래서 저시점의 커밋으로 동일하게 원복해줘. Termix"라고 요청했다. "Termix"는 Termux로 해석했다. 구체적인 증상 로그나 구간은 주지 않았다. 이 요청 뒤 `6e6e122`(342cha가 기록한 `017eb631` revert)가 이미 HEAD였고, 그 revert의 사유(342cha에서는 모른다고 적음)가 이 요청의 사유와 같은지는 사용자가 말하지 않았다.
+
+**대상 결정.** carrot-ryu 커밋 시각(KST): `44cab899` 2026-12-07 11:21:08, 그 다음 `01c05c0b` 2026-12-14 16:50:56(UTC로도 12/14). 12월 13일 이후 첫 커밋이 `01c05c0b`이므로 12월 13일 시점 코드는 `44cab899`(전체 SHA `44cab89917ff0c9c01e9c639f870321fb25063ca`, 트리 `df4cf1c959116d9b18fa9926343543739b04b9e1`)다. 요청이 "저시점의 커밋으로 동일하게"였으므로 이 트리와 바이트 단위로 같게 만들었다.
+
+**되돌린 범위.** 요청 시점 HEAD `6e6e122`와 `44cab899`의 차이는 4개 파일뿐이었다(`git diff --stat`): `openpilot/selfdrive/carrot/carrot_serv.py`, `openpilot/selfdrive/carrot/tests/test_vehicle_speed_camera_control.py`, `openpilot/selfdrive/controls/lib/desire_helper.py`, `openpilot/selfdrive/controls/tests/test_desire_helper.py`. 이는 `01c05c0b`(337cha 기록: ATC 차선변경 중 반대 조향 취소, route 목표속도의 가속 페달 유지 중 하한)와 `0b4efb5`(339cha: 좌회전 직후 `turnLeft` 재발행 차단)의 순 변화다. `017eb631`은 `6e6e122`가 이미 되돌려 순 변화가 0이다. `carrot_man.py`는 이 차이 목록에 없다. 즉 `44cab899`와 `6e6e122`의 `carrot_man.py`가 같아서 이번 복원은 `carrot_man.py`(route 곡률 감속)를 바꾸지 않았다. 이번에 추가로 빠진 route 관련 코드는 커밋 메시지와 파일명으로 보면 `carrot_serv.py`의 route 목표속도 가속 페달 하한뿐이다(diff 본문은 읽지 않았다). 고속도로 주행감 문제의 원인이 그 부분인지 `carrot_man.py` 쪽인지는 모른다.
+
+**반영.** 스크립트 `carrot-revert-1213-v1.sh`(Termux bash)가 carrot-ryu 현재 HEAD 위에 새 커밋 1개를 쌓았다. 히스토리 삭제와 force push는 없다. 중단 조건: HEAD가 `6e6e122`가 아님, 바뀌는 파일 집합이 위 4개가 아님, 복원한 트리가 `44cab899`와 다름, git user 미설정. 전달 전 검증: `bash -n` 통과, 비ASCII 0건·CR 0건, 실제 carrot-ryu 얕은 clone으로 만든 로컬 bare 저장소에서 끝까지 실행해 결과 트리 `df4cf1c`가 대상과 일치하고 numstat이 의도와 같음을 확인, 같은 저장소에서 재실행하면 HEAD 불일치로 중단됨을 확인. 이 검증은 Termux 실제 실행이 아니다. 사용자가 Termux에서 실행했고 push 로그(`6e6e122..b2fbcda`, `DONE: b2fbcda484643b9bb76793e5b875a57f158c6299`)를 보냈다.
+
+**직접 확인(GitHub).** `git ls-remote`로 carrot-ryu HEAD = `b2fbcda484643b9bb76793e5b875a57f158c6299`. depth 10 bare clone에서 부모는 `6e6e122`(단일 부모), 2026-12-17 13:32:13 KST, 작성자 ryujmin97, 메시지 `Restore carrot-ryu tree to 44cab899 (2026-12-07 state): route code felt worse on highways. Net revert of 01c05c0b, 0b4efb5 (017eb631 was already reverted by 6e6e122).`. 변경 파일 4개 numstat: `carrot_serv.py` 0/12, `test_vehicle_speed_camera_control.py` 0/18, `desire_helper.py` 2/52, `test_desire_helper.py` 0/122(추가 2, 삭제 204). 새 트리 `df4cf1c959116d9b18fa9926343543739b04b9e1`가 `44cab899`의 트리와 같고 `git diff --stat 44cab899 carrot-ryu`가 비어 있다. 첫 확인은 depth 5 clone이라 `44cab899`가 없어 비교가 실패했고 depth 10으로 다시 했다.
+
+**잃은 것(열린 항목).**
+- `0b4efb5`(339cha, FINDINGS 핵심 발견 75)의 `turnLeft` 재발행 차단이 빠졌다. 좌회전 직후 왼쪽 조향 증상이 다시 나올 수 있다.
+- `01c05c0b`의 ATC 차선변경 중 반대 조향 취소와 route 목표속도 가속 페달 하한이 빠졌다. carrot-ms `8b688ab5`·`37707fd2`의 일부 이식분이었다.
+- WIP.md 337cha·339cha의 해당 서술은 현재 코드에 해당하지 않는다. 불변이라 고치지 않고 이 회차가 정정한다.
+
+**carrot-ms 관계.** 점검 체크포인트 `6ae1dfbb`는 바꾸지 않았고 점검도 하지 않았다. `8b688ab5`·`37707fd2` 이식분이 carrot-ryu에서 다시 빠졌으므로 WIP_SYNC.md 337·340차의 "일부만 이식" 상태는 더 이상 유효하지 않다. 다시 이식할지는 사용자가 정한다(2절 절차).
+
+**한계.** 테스트 실행, diff 본문 읽기, 기기 설치 커밋 확인은 하지 않았다. 복원 트리가 과거 커밋과 같다는 점만 확인했고, 그 시점 코드가 고속도로에서 실제로 나은지는 모른다. 같은 증상이 계속되면 원인은 `44cab899`에도 있는 코드이므로 `carrot_man.py` route 곡률 감속을 포함해 로그로 구간을 분석해야 한다. 실차 검증: 미실시.
+
 ## 342cha (코드 변경 없음: carrot-ryu `6e6e122`(`017eb631` revert) 사후 기록) (Claude, Claude Sonnet 5.5) - route 곡률 감속 교체 원복 확인
 
 **요청.** 사용자가 새 대화 시작 지침과 push 로그(`0b4efb5..6e6e122`, `DONE: 6e6e1228e00279396d9bf8af70663a53ce016013`)만 붙였다. 첫 응답에서 HANDOFF의 HEAD(`0b4efb5`)와 실제 HEAD가 다름을 보고했고(16절), 사용자가 "기록"이라고 답했다. 이 revert의 요청 원문, 승인, 원복 사유, 반영 스크립트, 전달 전 검증은 이 세션에서 보지 못했다. 사유는 모른다.
