@@ -82,3 +82,58 @@ class TestDesireHelperDriverIntent:
     self.update()
 
     assert self.helper.lane_change_state == log.LaneChangeState.off
+
+
+class TestDesireHelperTurnDone:
+  def setup_method(self):
+    self.helper = DesireHelper()
+    self.helper._update_params_periodic = lambda: None
+    self.helper._process_sides = lambda car, model, radar: None
+    self.helper._check_desire_state = lambda model, car, maneuver: None
+    self.helper.laneChangeNeedTorque = 0
+
+    for side in (self.helper.left, self.helper.right):
+      side.lane_available = False
+      side.edge_available = True
+      side.dist_to_edge_far = 6.0
+      side.lane_exist_count.counter = -10
+
+    self.carrot_man = SimpleNamespace(atcType="none", carrotCmdIndex=0, carrotCmd="", carrotArg="")
+
+  def update(self, angle, v_ego=7.0, blinker="left", lateral_active=True):
+    car = make_car_state()
+    car.leftBlinker = blinker == "left"
+    car.rightBlinker = blinker == "right"
+    car.vEgo = v_ego
+    car.steeringAngleDeg = angle
+    return self.helper.update(car, SimpleNamespace(), lateral_active, 0.0, self.carrot_man, SimpleNamespace())
+
+  def test_turn_is_not_reissued_after_lateral_suspend(self):
+    assert self.update(0.0) == log.Desire.turnLeft
+    assert self.update(84.0, lateral_active=False) == log.Desire.none
+    assert self.update(13.0, lateral_active=False) == log.Desire.none
+    assert self.update(13.0) == log.Desire.none
+    assert self.update(5.0) == log.Desire.none
+
+  def test_right_turn_is_not_reissued(self):
+    assert self.update(0.0, blinker="right") == log.Desire.turnRight
+    assert self.update(-84.0, blinker="right", lateral_active=False) == log.Desire.none
+    assert self.update(-10.0, blinker="right") == log.Desire.none
+
+  def test_blinker_off_rearms_turn(self):
+    self.update(0.0)
+    self.update(84.0)
+    self.update(5.0)
+    assert self.update(0.0, blinker="none") == log.Desire.none
+    assert self.update(0.0) == log.Desire.turnLeft
+
+  def test_suspend_before_turning_keeps_turn(self):
+    # 교차로에서 정차(latActive False) 후 출발: 아직 돌지 않았으므로 회전 신호를 유지한다.
+    assert self.update(0.0) == log.Desire.turnLeft
+    assert self.update(0.0, v_ego=0.0, lateral_active=False) == log.Desire.none
+    assert self.update(0.0) == log.Desire.turnLeft
+
+  def test_turning_in_progress_keeps_turn(self):
+    self.update(0.0)
+    assert self.update(60.0) == log.Desire.turnLeft
+    assert self.update(30.0) == log.Desire.turnLeft
