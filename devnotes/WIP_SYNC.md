@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-20 (347차) -- 점검 없음, carrot-ryu `d78599e`(route 목표속도 1초 중앙값 + 위치 후퇴 억제 필터) 사후 기록, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 이전 대화가 만들어 사용자가 push한 carrot-ryu 커밋 1개 `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`(`42dfcd4` 위, 2026-12-20 18:09:57 KST, `carrot_man.py` +85/-0, 신규 `test_route_ramp_smoothing.py` +181/-0)를 GitHub에서 부모·numstat·blob·`py_compile`로 직접 확인해 기록한다.
+- 효과: route 목표속도(`_route_curve_speed`의 반환값)가 최근 1초 중앙값이 되고 route 계산용 위치가 후퇴 억제 필터를 거친다. carrot-ms와의 대응 여부는 이 세션에서 확인하지 않았다. carrot-ms의 `route_speed.py`나 `carrot_man.py` route 부분을 이식할 때는 이 두 클래스와 `_route_curve_speed`·`carrot_navi_route`의 변경부터 대조한다.
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 정적 확인(새 테스트 10개 중 클래스 단위 7개만 추출 모듈에서 통과). 상세는 WIP.md 347cha. 실차 검증: 미실시.
+
 ## 2026-12-17 (346차) -- 점검 없음, carrot-ryu `42dfcd4`(route 목표속도 기본 배율 1.45 -> 1.20) 기록, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 요청("120%로 바꿔서 코딩")으로 carrot-ryu `5dd7e3f` 위에 커밋 1개 `42dfcd41a4394ddd90668b0067ccd77ac51e0f80`(2026-12-17 15:17:41 KST, `carrot_serv.py` +2/-2, `test_route_turn_speed_scale.py` +5/-5)를 반영했고 GitHub에서 부모·numstat·blob·`py_compile`을 직접 확인했다.

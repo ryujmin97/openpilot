@@ -1,5 +1,29 @@
 # WIP
 
+## 347cha (코드 변경 있음, 사후 기록: carrot-ryu `42dfcd4` -> `d78599e`) (Claude, Claude Sonnet 5.5) - route 목표속도 1초 중앙값 + route용 위치 후퇴 억제 필터
+
+**요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 함께 "커밋 푸시 완료. 기록", "Termix"(Termux로 해석)라고 했다. 이 코드 커밋은 이 세션이 만든 것이 아니라 이전 대화가 만들어 사용자가 push한 것이라, 이 세션은 요청 원문·승인·분석·반영 스크립트·push 로그를 보지 못했다. HANDOFF의 carrot-ryu HEAD `42dfcd4`와 실제 HEAD가 달라(16절) GitHub에서 직접 확인한 뒤 사후 기록한다. 기록 스크립트는 Termux bash로 전달했다.
+
+**4절 0단계.** 사용자 프롬프트의 브랜치 raw URL본(지침 v2)을 먼저 받고 `git ls-remote`로 note `f21d4fa`를 얻어 SHA 고정본과 `cmp` 일치(49,324바이트)를 확인했다(지침과 반대 순서). HANDOFF.md·WIP.md·WIP_SYNC.md는 SHA 고정본으로 읽었다. "지침 문서 확인함" 보고는 첫 응답이 아니라 조회를 끝낸 뒤 스크립트 전달 응답에서 했다.
+
+**확인(GitHub 직접).** `git ls-remote`로 carrot-ryu HEAD = `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`. blobless depth 8 fetch의 `git log`로 부모 `42dfcd4`(346cha 커밋), 2026-12-20 18:09:57 KST, 작성자 ryujmin97, 메시지 `route speed: 1s median + forward-only position filter to damp ramp oscillation (347cha)`. `git show --numstat`은 `carrot_man.py` 85/0, 신규 `tests/test_route_ramp_smoothing.py` 181/0. `diff-tree --raw` 모드 100644(신규도 100644), blob `carrot_man.py` `10467df` -> `9a26e68`, 테스트 `586ba65`. 트리 파일 수 5,478 -> 5,479. SHA 고정 raw로 받은 두 파일의 `git hash-object`가 위 blob과 일치하고 CR 0·BOM 없음, `py_compile` 통과(Python 3.12).
+
+**변경(diff 읽기).**
+1. `carrot_man.py`: `from collections import deque` 추가. 상수 `ROUTE_SPEED_MEDIAN_WINDOW_S` 1.0, `ROUTE_POSITION_BACK_GAIN` 0.03, `ROUTE_POSITION_FORWARD_GAIN` 0.3, `ROUTE_POSITION_RESET_GAP_S` 1.0, `ROUTE_POSITION_SNAP_M` 50.0, `EARTH_RADIUS_M`. 클래스 `RouteSpeedMedian`(최근 1초 샘플의 중앙값)과 `RouteForwardPosition`(속도x경과시간으로 앞으로 예측하고, 측정 위치가 예측보다 앞이면 사이클당 0.3, 뒤면 0.03 비율로만 따라간다. 갱신이 1초 넘게 끊기거나 위치가 없거나 진행방향 오차가 50 m를 넘으면 측정 위치로 다시 시작).
+2. `CarrotMan.__init__`에서 두 객체를 만든다(504~505행). `_route_curve_speed`는 슬루 제한용 `navi_route_speed_filt`에 원시 값을 그대로 남기고 호출자에게는 `route_speed_median.update(time.monotonic(), out_speed)`의 중앙값을 돌려준다(755~757행). `carrot_navi_route`의 route 비활성 리셋 분기에서 두 필터를 reset하고(778~780행), route 계산용 `current_position`만 필터 위치로 바꾼다(790행 근처, `vpPosPoint`를 쓰는 다른 소비자는 그대로).
+3. 사용처는 모두 `getattr(self, ..., None)`으로 방어돼 `CarrotMan.__new__`로 만든 객체에서도 동작한다.
+4. 신규 테스트 10개: 중앙값 3, 위치 필터 4, `CarrotMan` 통합 3.
+
+**근거(코드 주석의 주장, 이 세션은 미재현).** 램프에서 route 속도가 0.4초 주기로 90~100 <-> 50~60을 오간다(실차 로그 route 00000551 세그먼트 75/76, 램프 구간 급변 101회/43초). 주석이 든 원인은 두 가지다: (1) `vpPosPoint`가 약 0.8초마다 7~8 m 뒤로 튀었다가 복귀, (2) 램프 폴리라인 꼭짓점이 성겨 10 m 간격 샘플이 코너를 걸치는 위치에 따라 같은 경로도 코너 최소속도가 29~47로 바뀜. 같은 로그의 오프라인 재현에서 램프 구간 route 속도가 기준 평균 74/최소 26/60 미만 17.3%에서 변경 후 평균 80/최소 59/60 미만 0.5%가 됐다고 적혀 있다. 이 로그와 재현은 이 세션에서 보지 못했다. 주석은 중앙값이 감속 시작을 최대 0.5초 늦출 수 있다고 적는다.
+
+**테스트(이 세션).** 저장소 환경(openpilot·zmq 의존)에서 pytest는 돌리지 않았다. 대신 `carrot_man.py`에서 상수와 두 클래스를 추출한 모듈을 만들고 새 테스트 파일 앞 7개(중앙값 3, 위치 필터 4)만 pytest로 실행해 7 passed. `CarrotMan`을 쓰는 3개(`test_carrot_navi_route_returns_median_and_keeps_raw_for_slew`, `test_carrot_navi_route_feeds_filtered_position`, `test_route_inactive_resets_both_filters`)는 실행하지 못했다. 한계: 추출 모듈이라 실제 import 경로와 `CarrotMan` 결합은 검증되지 않았다.
+
+**효과(정적).** route 목표속도가 최근 1초 중앙값이 돼 짧은 골짜기가 걸러지고, 위치가 뒤로 튀어도 route 계산 위치는 천천히만 되돌아가므로 램프에서 route 속도가 오락가락하는 현상이 줄 것으로 본다(주석의 재현 결과가 맞다면). 대가는 감속 시작이 최대 0.5초 늦어질 수 있는 것(주석)과, 실제로 GPS가 뒤로 가는 경우도 느리게 반영되는 것이다. 위치 필터 gain은 사이클당 비율이라 `carrot_navi_route` 호출 주기에 따라 효과가 달라지는데, 테스트는 20 Hz를 가정했고 실제 호출 주기는 이 세션에서 확인하지 않았다. 346cha의 기본 배율 1.20과 343cha가 고속도로 주행감을 이유로 route 코드를 되돌렸던 이력이 이 변경과 합쳐졌을 때의 주행감은 모른다. 체크포인트 `6ae1dfbb`는 바꾸지 않았다.
+
+**하지 않은 것.** 만든 대화의 요청·분석 읽기, 실차 로그 00000551 확인, 저장소 환경 pytest 전체, 기기가 `d78599e`를 받았는지와 `carrot_man` 재시작 확인, `carrot_navi_route` 호출 주기 확인. 정정/사고: 0단계 조회 순서가 지침과 반대였고 확인 보고가 첫 응답에 없었다. 실차 검증: 미실시.
+
+**열린 항목.** (a) 기기가 `d78599e`를 받고 `carrot_man`이 다시 떴는지. (b) 램프에서 route 속도의 0.4초 주기 진동이 사라졌는지 새 주행 로그로 확인. (c) 감속 시작이 늦어져 커브 진입이 불편하지 않은지, 346cha 1.20 배율과 합친 고속도로 주행감. (d) 위치 필터 gain이 실제 호출 주기에서 의도대로인지. (e) `CarrotMan` 통합 테스트 3개를 의존이 갖춰진 환경에서 실행. (f) 만든 대화의 요청·분석·로그 내용을 사용자가 알려주면 보강.
+
 ## 346cha (코드 변경 있음: carrot-ryu `5dd7e3f` -> `42dfcd4`) (Claude, Claude Sonnet 5.5) - route 목표속도 기본 배율 1.45 -> 1.20
 
 **요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 345cha의 145% 반영 설명(`carrot_serv.py`에서 `MapTurnSpeedFactor` 설정값에 1.45를 곱함, 설정 100%가 예전 145% 설정과 같은 속도, route 속도에만 적용, 설정 범위 50~300%는 그대로라 실제 배율 0.725~4.35)을 붙이고 "이걸 120%로 바꿔서 코딩해줘. Termix"라고 했다. "Termix"는 Termux로 해석해 Termux bash 스크립트로 전달했다.
