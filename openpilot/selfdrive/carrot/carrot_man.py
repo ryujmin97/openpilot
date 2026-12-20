@@ -14,6 +14,7 @@ import time
 import zipfile
 import numpy as np
 import zmq
+from collections import deque
 from datetime import datetime
 import traceback
 from types import SimpleNamespace
@@ -186,6 +187,75 @@ ROUTE_ROAD_LIMIT_FLOOR_CURVATURE = 0.02
 def route_speeds_with_road_limit(raw_speeds, road_limit):
   floor_from = float(np.interp(ROUTE_ROAD_LIMIT_FLOOR_CURVATURE, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
   return np.where(raw_speeds > floor_from, np.maximum(raw_speeds, road_limit), raw_speeds)
+
+# 347차: 램프에서 route 속도가 0.4초 주기로 90~100 <-> 50~60을 오가는 문제(실차 로그 route 00000551 세그먼트 75/76,
+# 램프 구간 급변 101회/43초, 최소 32). 오프라인 재현으로 두 원인을 확인했다.
+# (1) 내 위치(vpPosPoint)가 약 0.8초마다 7~8 m 뒤로 튀었다가 다시 앞으로 간다(새 GPS 수신 때 추정 위치가 되돌려짐).
+# (2) 램프 폴리라인은 꼭짓점이 성겨 뾰족한 코너로 들어오고, 10 m 간격 샘플이 코너를 어디에 걸치느냐에 따라
+#     같은 경로에서도 위치 1~2 m 차이로 코너 최소속도가 29~47로 바뀐다.
+# 그래서 route 계산에 넣는 위치는 "뒤로는 천천히, 앞으로는 빨리" 따라가게 하고, route 목표속도는 최근 1초 중앙값으로 낸다.
+# 같은 로그 재현에서 램프 구간 route 속도: 기준 평균 74/최소 26/60 미만 17.3% -> 변경 후 평균 80/최소 59/60 미만 0.5%.
+# 실제 코너는 몇 초 이어지므로 중앙값은 감속 시작을 최대 0.5초 늦출 뿐이다. 실차 검증은 하지 않았다.
+ROUTE_SPEED_MEDIAN_WINDOW_S = 1.0
+ROUTE_POSITION_BACK_GAIN = 0.03     # 측정 위치가 추정보다 뒤일 때 사이클당 반영 비율(후퇴 억제)
+ROUTE_POSITION_FORWARD_GAIN = 0.3   # 측정 위치가 추정보다 앞일 때 사이클당 반영 비율(빠르게 따라잡음)
+ROUTE_POSITION_RESET_GAP_S = 1.0    # 이 시간 넘게 갱신이 끊기면 필터를 새로 시작
+ROUTE_POSITION_SNAP_M = 50.0        # 진행방향 오차가 이보다 크면 필터를 버리고 측정 위치로 이동
+EARTH_RADIUS_M = 6371000.0
+
+
+class RouteSpeedMedian:
+  """route 목표속도의 최근 window_s초 중앙값. 0.4초 주기 진동의 짧은 골짜기(코너 샘플링 위상)를 걸러낸다."""
+
+  def __init__(self, window_s=ROUTE_SPEED_MEDIAN_WINDOW_S):
+    self.window_s = window_s
+    self.samples = deque()
+
+  def reset(self):
+    self.samples.clear()
+
+  def update(self, now, speed):
+    self.samples.append((float(now), float(speed)))
+    while self.samples and now - self.samples[0][0] > self.window_s:
+      self.samples.popleft()
+    return float(np.median([value for _, value in self.samples]))
+
+
+class RouteForwardPosition:
+  """route 계산용 위치 필터. 속도*dt로 앞으로 예측하고, 측정이 앞이면 빨리 따라가고 뒤면 천천히 따라간다."""
+
+  def __init__(self, back_gain=ROUTE_POSITION_BACK_GAIN, forward_gain=ROUTE_POSITION_FORWARD_GAIN):
+    self.back_gain = back_gain
+    self.forward_gain = forward_gain
+    self.position = None
+    self.last_time = None
+
+  def reset(self):
+    self.position = None
+    self.last_time = None
+
+  def update(self, now, lat, lon, v_ego, heading_deg):
+    if (not lat and not lon) or self.position is None or now - self.last_time > ROUTE_POSITION_RESET_GAP_S or now < self.last_time:
+      self.position = (lat, lon)
+      self.last_time = now
+      return self.position
+    heading = math.radians(heading_deg)
+    advance = max(0.0, float(v_ego)) * (now - self.last_time)
+    pred_lat, pred_lon = self.position
+    pred_lat += math.degrees(advance * math.cos(heading) / EARTH_RADIUS_M)
+    pred_lon += math.degrees(advance * math.sin(heading) / (EARTH_RADIUS_M * math.cos(math.radians(pred_lat))))
+    east = math.radians(lon - pred_lon) * EARTH_RADIUS_M * math.cos(math.radians(pred_lat))
+    north = math.radians(lat - pred_lat) * EARTH_RADIUS_M
+    along = east * math.sin(heading) + north * math.cos(heading)  # +: 측정이 예측보다 앞
+    if abs(along) > ROUTE_POSITION_SNAP_M:
+      self.position = (lat, lon)
+    else:
+      gain = self.forward_gain if along > 0 else self.back_gain
+      pred_lat += math.degrees(gain * along * math.cos(heading) / EARTH_RADIUS_M)
+      pred_lon += math.degrees(gain * along * math.sin(heading) / (EARTH_RADIUS_M * math.cos(math.radians(pred_lat))))
+      self.position = (pred_lat, pred_lon)
+    self.last_time = now
+    return self.position
 
 # 진출 램프 안내 중에만 route 폴리라인 전방 탐색거리를 300m에서 600m로 늘린다(223차).
 # 300m로는 램프 곡선이 늦게 보여 감속이 늦다는 실주행 판단. 그 외 구간은 300m 그대로.
@@ -431,6 +501,8 @@ class CarrotMan:
     self._route_geometry = None
     self._route_geometry_key = None
     self.route_lookahead_hold = RouteLookaheadHold()
+    self.route_speed_median = RouteSpeedMedian()
+    self.route_position_filter = RouteForwardPosition()
     self.navi_points_active = False
     self.navd_active = False
     self.carrot_navi_route_session_id = ""
@@ -679,6 +751,10 @@ class CarrotMan:
       out_speed = min(max(out_speed, self.navi_route_speed_filt - ROUTE_STRAIGHT_SLEW_KMH),
                       self.navi_route_speed_filt + ROUTE_STRAIGHT_SLEW_KMH)
     self.navi_route_speed_filt = out_speed
+    # 347차: 슬루 제한용 filt에는 원시 값을 남기고, 호출자에게는 최근 1초 중앙값을 준다.
+    speed_median = getattr(self, 'route_speed_median', None)
+    if speed_median is not None:
+      return speed_median.update(time.monotonic(), out_speed)
     return out_speed
 
   def carrot_navi_route(self):
@@ -699,6 +775,9 @@ class CarrotMan:
         self._route_geometry = None
         self._route_geometry_key = None
         self.route_lookahead_hold.reset()
+        for route_filter in (getattr(self, 'route_speed_median', None), getattr(self, 'route_position_filter', None)):
+          if route_filter is not None:
+            route_filter.reset()
         if self.active_carrot_last > 1:
           #self.params.remove("NavDestination")
           pass
@@ -707,6 +786,12 @@ class CarrotMan:
 
     current_position = (self.carrot_serv.vpPosPointLon, self.carrot_serv.vpPosPointLat)
     heading_deg = self.carrot_serv.bearing
+    # 347차: route 계산에 쓰는 위치만 후퇴를 억제한 값으로 바꾼다(다른 소비자는 vpPosPoint를 그대로 쓴다).
+    position_filter = getattr(self, 'route_position_filter', None)
+    if position_filter is not None:
+      filtered_lat, filtered_lon = position_filter.update(
+        time.monotonic(), current_position[1], current_position[0], self.sm['carState'].vEgo, heading_deg)
+      current_position = (filtered_lon, filtered_lat)
 
     distance_interval = 10.0
     out_speed = 300
