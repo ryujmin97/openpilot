@@ -1,5 +1,17 @@
 # WIP
 
+## 351cha (데드코드 분석과 정리, carrot-ryu `7ed52f5` -> `f0a5720`) (Claude, Claude Sonnet 5.5)
+
+**요청.** "데드코드분석" 뒤 "제안대로. Termux".
+
+**분석(정적, 이름 기준).** `toolkit/dead_scan/`을 `7ed52f5`에 실행했다. 277cha 뒤 새 후보는 `calculate_curvature`(호출처 0), `route_path_covers_lookahead`(테스트 전용), `backward_route_speed`(테스트 기준값이라 유지 권장). ruff(F401/F811/F841, carrot와 controls)는 19건. JS와 그 밖의 범위는 보지 않았다.
+
+**반영.** `carrot-deadcode-v1.sh`를 사용자가 실행했다. `f0a5720aa89a2aa556986da6f9afb7f1b97eb12d`(부모 `7ed52f5`, 2026-12-22 05:31:10 KST). `carrot_man.py` +0/-22(`calculate_curvature` 삭제), `controlsd.py` +1/-6(안 쓰는 import `time`, `deque`, `DT_MDL`, `ModelConstants`, `CONTROL_N`, `LAT_SMOOTH_SECONDS` 삭제).
+
+**확인.** GitHub에서 부모, numstat, 모드 100644, blob(`ebef446`, `86c0a44`), 두 파일 compile 통과와 CR 0, `controlsd.py` diff를 확인했다. 전달 전 모의 저장소 일반/CRLF 실행과 재실행 중단을 확인했다. `test_controlsd.py`와 `test_lateral_startup_control.py`는 네이티브 모듈을 MagicMock으로 대체해 전후 모두 49 passed, 2 failed(TypeError, 모의 탓으로 추정). 정적 import 추적으로는 controlsd -> modeld -> tinygrad 경로가 없어졌다(시동 시간과 메모리 영향은 재지 않음). 기기·실차 검증 미실시.
+
+**정정/한계.** 0단계는 브랜치 URL을 먼저 읽고 SHA를 뒤에 확인했고 본문 대조는 하지 않았다. HANDOFF.md는 출력이 잘려 앞부분 위주로 읽었다.
+
 ## 350cha (점검·분석, 코드 변경 없음) (Claude, Claude Sonnet 5.5) - carrot-ms 새 커밋 5건과 신호등 추적 기능 제외 확정
 
 **요청.** 최신 커밋 분석, carrot-ms 새 커밋 분석, 신호등 추적 코드 설명을 차례로 받았고 사용자가 \"모두제외 확정. Termux\"라고 했다.
