@@ -445,28 +445,6 @@ def gps_to_relative_xy(gps_path, reference_point, heading_deg):
     return relative_coordinates
 
 
-# Calculate curvature given three points using a faster vector-based method
-#curvature_cache = {}
-def calculate_curvature(p1, p2, p3):
-    #key = (p1, p2, p3)
-    #if key in curvature_cache:
-    #    return curvature_cache[key]
-
-    v1 = (p2[0] - p1[0], p2[1] - p1[1])
-    v2 = (p3[0] - p2[0], p3[1] - p2[1])
-
-    cross_product = v1[0] * v2[1] - v1[1] * v2[0]
-    len_v1 = math.sqrt(v1[0] ** 2 + v1[1] ** 2)
-    len_v2 = math.sqrt(v2[0] ** 2 + v2[1] ** 2)
-
-    if len_v1 * len_v2 == 0:
-        curvature = 0
-    else:
-        curvature = cross_product / (len_v1 * len_v2 * len_v1)
-
-    #curvature_cache[key] = curvature
-    return curvature
-
 class CarrotMan:
   def __init__(self):
     print("************************************************CarrotMan init************************************************")
