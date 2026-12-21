@@ -1,5 +1,13 @@
 # WIP SYNC
 
+## 2026-12-21 (348차) -- 점검 없음, carrot-ryu 변경 없음(`d78599e`), 아카이브 `carrot-ryu-v5` 생성, 체크포인트 `6ae1dfbb` 유지
+
+- 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 지정으로 아카이브 `carrot-ryu-v5`를 현재 carrot-ryu HEAD `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`에 만들었고, `git ls-remote`로 두 브랜치가 같은 SHA임을 확인했다(`carrot-ryu-v4`는 `2bb1e79` 불변).
+- 효과: 코드 내용은 바뀌지 않았다. carrot-ms 대비 달라진 것 없음.
+- 회차: 1차로 초기화하지 않고 347차 다음인 348차로 이어간다(사용자 결정, 7절·21절). 다음 번호는 v6, 다음 회차는 349차.
+- 체크포인트: `6ae1dfbb`(`6ae1dfbbf6f4b644216551bbfbf942bb39624c47`) 그대로. 다음 점검은 `git cat-file -t 6ae1dfbb`로 존재부터 확인한다.
+- 실차 검증: 미실시. 상세는 WIP.md 348cha.
+
 ## 2026-12-20 (347차) -- 점검 없음, carrot-ryu `d78599e`(route 목표속도 1초 중앙값 + 위치 후퇴 억제 필터) 사후 기록, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 이전 대화가 만들어 사용자가 push한 carrot-ryu 커밋 1개 `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`(`42dfcd4` 위, 2026-12-20 18:09:57 KST, `carrot_man.py` +85/-0, 신규 `test_route_ramp_smoothing.py` +181/-0)를 GitHub에서 부모·numstat·blob·`py_compile`로 직접 확인해 기록한다.

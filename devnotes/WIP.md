@@ -1,5 +1,21 @@
 # WIP
 
+## 348cha (코드 변경 없음, 아카이브 `carrot-ryu-v5` 생성: carrot-ryu `d78599e` 그대로) (Claude, Claude Sonnet 5.5) - carrot-ryu-v5 저장, 회차는 1차로 초기화하지 않고 348cha로 이어감
+
+**요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 함께 "현재 브랜치 ryu를 ryu-v5로 저장하고, ryu브랜치는 ryu-v5를 베이스로하여 계속작업하게 하자. 1차부터 시작하는거지(원래 그렇게 해왔나?)"라고 했다. 응답에서 (1) 20절 방식이라 v5는 현재 carrot-ryu HEAD를 가리키는 새 브랜치일 뿐이고 carrot-ryu는 바뀌지 않아 만든 직후부터 v5와 같은 커밋 위에서 이어진다(v1~v4도 같은 방식), (2) 회차 번호는 아카이브와 무관한 하나의 연속 번호라 초기화하지 않는다(7절, 21절, HANDOFF 기준 347cha 다음인 348cha)고 설명했다. 사용자가 "파워쉘이고 1차부터가 아닌 348차로 하자. 진행해줘"라고 답해 시점 지정(20절 1번)과 회차가 확정됐다.
+
+**4절 0단계.** 사용자 프롬프트의 브랜치 raw URL본(지침 v2, 49,324바이트)을 먼저 받고 `git ls-remote`로 note `ce53cfc4d453e88bb7b89a454a7b050ef14b6a59`를 얻어 HANDOFF.md를 SHA 고정본으로 읽었다(지침과 반대 순서, 347cha와 같다). 지침 문서의 SHA 고정본과의 `cmp` 일치(49,324바이트)는 이 devnotes를 쓰기 직전에 확인했다. "지침 문서 확인함(v2, 커밋 `ce53cfc`)" 보고는 첫 응답에서 했다. WIP.md·WIP_SYNC.md는 SHA 고정본의 상단과 형식만 읽었다.
+
+**확인(GitHub 직접).** 세션 시작 때 `git ls-remote`로 carrot-ryu HEAD = `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`, `carrot-ryu-v5` 없음, `carrot-ryu-v4` = `2bb1e79d439e1cc9af08e68d42b822e5d759df89`였고 스크립트 전달 직전 재확인도 같았다. 사용자가 스크립트를 실행하고 사후 확인 출력(`carrot-ryu-v5` = `carrot-ryu` = `d78599e`, `DONE` 줄)을 붙인 뒤 `git ls-remote`로 carrot-ryu `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`, carrot-ryu-v5 `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`, carrot-ryu-v4 `2bb1e79`(불변), note `ce53cfc4d453e88bb7b89a454a7b050ef14b6a59`를 직접 확인했다. 두 브랜치가 같은 SHA라 커밋 객체가 같다. 사용자가 붙인 출력은 "4. 사후 확인" 구간뿐이라 clone·push 출력은 보지 못했다.
+
+**반영(스크립트).** PowerShell `ryu_archive_v5_ps.ps1`(UTF-8 BOM, sha256 `1d7d1cfe2dabfe83b5c0892ab506fb36f5bea6f0960c3e96f1e10709b842ce63`): carrot-ryu HEAD가 `d78599e`이고 `carrot-ryu-v5`가 없을 때만 depth 1 clone에서 `d78599e:refs/heads/carrot-ryu-v5`를 force 없이 push하고, 사후 확인 뒤 임시 폴더를 `finally`에서 지운다. 전달 전 검증은 BOM, `--config core.autocrlf=false`, finally 정리, PowerShell 7.7.1 파서 오류 0건(후행 쉼표 대조군은 1건 검출), 로컬 bare 저장소 모의 실행 4가지(일반 체크아웃, `core.eol=crlf` 재현, HEAD 불일치 중단, v5 이미 존재 중단)였고 중단 두 경우 모두 refs 변경이 없었으며 임시 폴더가 남지 않았다. 모의는 PowerShell 7 기준이고 Windows PowerShell 5.1 실행이 아니며 작은 가짜 저장소로 push 동작만 본 것이다.
+
+**정정/사고.** 이 스크립트는 `devnotes/toolkit/replace_block_template.ps1`의 `Invoke-Git`(2>&1 금지, 핵심 발견 53/55)를 쓰지 않고 자체 `Invoke-Git`을 썼다(함수 안에서만 `$ErrorActionPreference`를 Continue로 바꾸고 `2>&1`로 출력을 모은 뒤 `$LASTEXITCODE`로 판단). 사용자 실행은 사후 확인 출력까지 정상이었지만 지침 기본값과 다르다. 0단계 조회 순서도 지침과 반대였다(위).
+
+**하지 않은 것.** v5 생성 시각과 clone·push 출력 확인, 기기에 설치된 커밋 확인, v1~v3 재조회, `d78599e`의 테스트와 실차 검증(347cha 기록 그대로). 실차 검증: 미실시.
+
+**주의.** v5는 347cha가 사후 기록한 route 속도 중앙값·위치 후퇴 억제 필터 커밋 `d78599e` 시점의 스냅샷이고 그 커밋은 실차 검증 미실시다(사용자가 이 시점을 지정했다). 생성 후 v5는 수정하지 않는다(20절). 다음 번호는 v6, 다음 회차는 349cha다.
+
 ## 347cha (코드 변경 있음, 사후 기록: carrot-ryu `42dfcd4` -> `d78599e`) (Claude, Claude Sonnet 5.5) - route 목표속도 1초 중앙값 + route용 위치 후퇴 억제 필터
 
 **요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 함께 "커밋 푸시 완료. 기록", "Termix"(Termux로 해석)라고 했다. 이 코드 커밋은 이 세션이 만든 것이 아니라 이전 대화가 만들어 사용자가 push한 것이라, 이 세션은 요청 원문·승인·분석·반영 스크립트·push 로그를 보지 못했다. HANDOFF의 carrot-ryu HEAD `42dfcd4`와 실제 HEAD가 달라(16절) GitHub에서 직접 확인한 뒤 사후 기록한다. 기록 스크립트는 Termux bash로 전달했다.
