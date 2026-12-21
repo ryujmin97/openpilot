@@ -1,5 +1,16 @@
 # WIP SYNC
 
+## 2026-12-22 (350차) -- carrot-ms `bc54cc3..0fa7157` 5건 제외, 신호등 추적 기능 제외(사용자 확정), 체크포인트 `6ae1dfbb` 유지
+
+- 범위: carrot-ms HEAD `0fa7157ed1778d3f8e6adbca60646e548a0f8666`. 직전 기록 `bc54cc3` 뒤 5건. carrot-ryu `7ed52f5`는 바뀌지 않았다.
+- `c4168825`(C3/USB HUD 크루즈 색상): 제외. 표시 전용이며 carrot-ryu에 없는 `parallax_auto.py`에 의존하고 `git apply --check` 실패.
+- `5866ad09`, `f44f6cf9`(Parallax/NOO Jetson 패키지 갱신): 제외. 대상 파일 없음.
+- `d867afda`(NOO v8 modeld 충돌 수정): 제외. 수정 대상 `noo_readout.py` 없음.
+- `0fa7157e`(C3/3X 신호등 추적·표시): 제외. 기반 코드 없음.
+- 신호등 추적 기능 전체(`5f97f5bf`부터, `SignalAssistMode`): 이식하지 않음(사용자 확정). C3는 색 표시만 되고 옮길 범위가 크다. 후속 커밋은 하나씩 분류하지 않았으며, 이후 점검에서 신호 기능 전용 커밋은 이 결정에 따라 제외한다. 다른 기능과 섞인 커밋은 따로 판단한다.
+- 남은 범위: `6ae1dfbb..0fa7157` 140건 중 반영 6건(349차)과 이번 5건을 뺀 129건은 개별 검토 기록이 없어 체크포인트를 전진하지 않는다.
+- 실차 검증: 미실시.
+
 ## 2026-12-21 (349차) -- carrot-ms 6건 이식 사후 기록(carrot-ryu `7ed52f5`), 체크포인트 `6ae1dfbb` 유지
 
 - 반영(carrot-ryu `7ed52f579b3240ad11d8566c0dcbcfd9c14abc0b`, 커밋 1개): `71939a3f`(P단 CANCEL 1초 유지 종료), `342d20e1`(내비·커브 CPU 절감), `59f159f6`(NetworkMetered), `94c6f1f7`(shallow git), `0df43a81`, `1f6f64c4`의 `cruise.py` 부분(유효 제한속도일 때만 모델 가속).

@@ -1,5 +1,17 @@
 # WIP
 
+## 350cha (점검·분석, 코드 변경 없음) (Claude, Claude Sonnet 5.5) - carrot-ms 새 커밋 5건과 신호등 추적 기능 제외 확정
+
+**요청.** 최신 커밋 분석, carrot-ms 새 커밋 분석, 신호등 추적 코드 설명을 차례로 받았고 사용자가 \"모두제외 확정. Termux\"라고 했다.
+
+**`7ed52f5` 분석.** diff를 읽은 범위에서 바로 고칠 결함은 못 찾았다. `route_curvatures`와 `RouteGeometry.speeds`는 이식 전후를 무작위 경로 3,000개로 대조해 불일치 0건. 테스트 파일과 웹 git 도구 일부 diff는 자세히 보지 않았다. 참고: 모델 가속(`ApplyModelSpeed` > 0)은 유효한 제한속도가 있을 때만 걸리고, `AutoSpeedUptoRoadSpeedLimit` 등은 여전히 마지막 `nRoadLimitSpeed`를 쓴다.
+
+**carrot-ms 점검.** `bc54cc3..0fa7157`(5건) 모두 제외. 사유는 WIP_SYNC.md 350차.
+
+**신호등 추적.** 도로 카메라 영상을 OpenCV로 읽는 시험 기능(`SignalAssistMode`)이며 carrot-ms 코드상 C3(1928x1208)는 신호색 표시만 지원한다. 내 차로 신호인지는 판단하지 않는다. 이식하지 않기로 확정했다.
+
+**검증.** 정적 분석만. pytest 미실행, 실차 검증: 미실시.
+
 ## 349cha (코드 변경 사후 기록: carrot-ryu `d78599e` -> `7ed52f5`, carrot-ms 커밋 6건 이식) (Claude, Claude Sonnet 5.5) - P단 CANCEL 1초 유지 종료, 내비·커브 CPU 절감, NetworkMetered, shallow git, 유효 제한속도일 때만 모델 가속
 
 **요청.** 사용자가 새 대화 시작 지침과 함께 `DONE: 7ed52f579b3240ad11d8566c0dcbcfd9c14abc0b`, "temp folder removed; push succeeded", "Termux로 기록"을 보냈다. 코드를 만든 대화의 요청·승인·분석·반영 스크립트·전체 push 로그는 보지 못했다.
