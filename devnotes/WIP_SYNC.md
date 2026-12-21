@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-21 (349차) -- carrot-ms 6건 이식 사후 기록(carrot-ryu `7ed52f5`), 체크포인트 `6ae1dfbb` 유지
+
+- 반영(carrot-ryu `7ed52f579b3240ad11d8566c0dcbcfd9c14abc0b`, 커밋 1개): `71939a3f`(P단 CANCEL 1초 유지 종료), `342d20e1`(내비·커브 CPU 절감), `59f159f6`(NetworkMetered), `94c6f1f7`(shallow git), `0df43a81`, `1f6f64c4`의 `cruise.py` 부분(유효 제한속도일 때만 모델 가속).
+- 미이식: `externalRouteActive`, `1f6f64c4`의 OBD·문서 부분(커밋 메시지), `test_carrot_serv_native_params.py`와 `tests.yaml` 변경(numstat 대조).
+- 범위: 기록 시점 carrot-ms HEAD `bc54cc3d72f6d7ec581cf369b0eb99246d8e7e9c`, `6ae1dfbb..bc54cc3` 135건 중 위 6건 외에는 검토 기록이 없다. 전체 점검을 한 것이 아니므로 체크포인트는 전진하지 않는다. 다음 점검 때 위 6건은 반영됨(일부 이식 포함)으로 본다.
+- 실차 검증: 미실시. 상세는 WIP.md 349cha.
+
 ## 2026-12-21 (348차) -- 점검 없음, carrot-ryu 변경 없음(`d78599e`), 아카이브 `carrot-ryu-v5` 생성, 체크포인트 `6ae1dfbb` 유지
 
 - 범위: 이 대화는 carrot-ms 신규 커밋 점검을 하지 않았다. 사용자 지정으로 아카이브 `carrot-ryu-v5`를 현재 carrot-ryu HEAD `d78599eea9ec54ba3400ed66cfd7e6be71365ef4`에 만들었고, `git ls-remote`로 두 브랜치가 같은 SHA임을 확인했다(`carrot-ryu-v4`는 `2bb1e79` 불변).

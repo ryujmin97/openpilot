@@ -1,5 +1,22 @@
 # WIP
 
+## 349cha (코드 변경 사후 기록: carrot-ryu `d78599e` -> `7ed52f5`, carrot-ms 커밋 6건 이식) (Claude, Claude Sonnet 5.5) - P단 CANCEL 1초 유지 종료, 내비·커브 CPU 절감, NetworkMetered, shallow git, 유효 제한속도일 때만 모델 가속
+
+**요청.** 사용자가 새 대화 시작 지침과 함께 `DONE: 7ed52f579b3240ad11d8566c0dcbcfd9c14abc0b`, "temp folder removed; push succeeded", "Termux로 기록"을 보냈다. 코드를 만든 대화의 요청·승인·분석·반영 스크립트·전체 push 로그는 보지 못했다.
+
+**확인(GitHub 직접, 16절: HANDOFF의 HEAD `d78599e`와 실제 `7ed52f5`가 달랐다).** 커밋 1개 `7ed52f579b3240ad11d8566c0dcbcfd9c14abc0b`, 부모 `d78599e`, 2026-12-21 18:11:05 +0900, 파일 15개(신규 2개: `test_park_cancel_shutdown.py`, `test_hardwared_network_metered.py`), 기존 파일 모드 변화 없음, 트리 파일 수 5,478 -> 5,480. 15개 파일 `py_compile` 통과(Python 3.12), BOM·CR 없음.
+
+**내용(커밋 메시지와 diff).** carrot-ms 원본(모두 체크포인트 `6ae1dfbb` 뒤 커밋):
+- `71939a3f`: P단에서 CANCEL을 1초 누르고 있어야 기기가 종료된다(전에는 누르는 즉시).
+- `342d20e1`: 20 Hz 내비·커브 반복 계산 절감(`carrot_man.py`, `carrot_serv.py`, `curve_speed.py`, `route_speed.py`). `carrot_serv`의 params 읽기는 디렉터리 변경 또는 0.5초 주기로 바뀌었다.
+- `59f159f6`: `NetworkMetered`는 하드웨어 상태를 새로 받을 때만 저장값과 비교해 다르면 쓴다.
+- `94c6f1f7`: 웹 git 도구의 shallow(depth 1) clone 대응 fetch·브랜치 목록.
+- `0df43a81`과 `1f6f64c4`의 `cruise.py` 부분: 모델 속도 상향(`applyModelSpeed` > 0)은 유효한 도로 제한속도(내비 앱·KISA 또는 차량 CAN `speedLimit` > 0)가 있을 때만 올린다. 낮추는 모드는 그대로.
+
+**carrot-ms와 다른 점.** 커밋 메시지: `carrot_man.py`·`carrot_serv.py`는 carrotNavi bridge 주변을 손으로 병합, 브랜치 목록 fetch는 origin만(carrot-ryu 변경 유지), `externalRouteActive`와 `1f6f64c4`의 OBD·문서 부분은 미이식. 이 세션 blob 대조(carrot-ms HEAD `bc54cc3`): `curve_speed.py`, `route_speed.py`, `git_config.py`, `test_park_cancel_shutdown.py`, `test_carrot_man_input.py`, `test_hardwared_network_metered.py`는 원본 쪽 blob과 같다. 원본 numstat에 있는 `test_carrot_serv_native_params.py`(+11)와 `.github/workflows/tests.yaml`(+1)은 이 커밋에 없다. 나머지 파일의 줄 단위 대조는 하지 않았다.
+
+**검증과 한계.** 커밋 메시지는 정적 확인과 pytest만 했다고 적었고, 그 pytest의 범위와 결과는 보지 못했다. 이 세션은 pytest를 돌리지 않았다. 기기 설치 커밋 확인 없음. 실차 검증: 미실시.
+
 ## 348cha (코드 변경 없음, 아카이브 `carrot-ryu-v5` 생성: carrot-ryu `d78599e` 그대로) (Claude, Claude Sonnet 5.5) - carrot-ryu-v5 저장, 회차는 1차로 초기화하지 않고 348cha로 이어감
 
 **요청.** 사용자가 새 대화 시작 지침(저장소·브랜치·경로·raw URL)과 함께 "현재 브랜치 ryu를 ryu-v5로 저장하고, ryu브랜치는 ryu-v5를 베이스로하여 계속작업하게 하자. 1차부터 시작하는거지(원래 그렇게 해왔나?)"라고 했다. 응답에서 (1) 20절 방식이라 v5는 현재 carrot-ryu HEAD를 가리키는 새 브랜치일 뿐이고 carrot-ryu는 바뀌지 않아 만든 직후부터 v5와 같은 커밋 위에서 이어진다(v1~v4도 같은 방식), (2) 회차 번호는 아카이브와 무관한 하나의 연속 번호라 초기화하지 않는다(7절, 21절, HANDOFF 기준 347cha 다음인 348cha)고 설명했다. 사용자가 "파워쉘이고 1차부터가 아닌 348차로 하자. 진행해줘"라고 답해 시점 지정(20절 1번)과 회차가 확정됐다.
