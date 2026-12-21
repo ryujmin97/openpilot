@@ -156,6 +156,10 @@ from openpilot.common.params import Params
 #EventName = log.OnroadEvent.EventName
 
 class VCruiseCarrot:
+  # Class defaults keep VCruiseCarrot.__new__ test helpers working; update_v_cruise sets them per instance.
+  _road_limit_live = False
+  _speed_up_limit = 0
+
   def __init__(self, CP):
     self.CP = CP
     self.frame = 0
@@ -305,12 +309,17 @@ class VCruiseCarrot:
     carrot_man = get_carrot_man(sm)
     if carrot_man is not None:
       self.nRoadLimitSpeed = carrot_man.nRoadLimitSpeed
+      # Navigation app (1, 2 with SDI) or KISA (2) keeps the limit fresh. 3-6 are stock-navi events (decel, section, bump,
+      # limit) that leave carrot_serv's last value in place: tester route 505 (12-15) seg 2 held boot 30 under a bump
+      # event while the sign showed 50, seg 25 held an old 60 on a 30 road.
+      self._road_limit_live = carrot_man.activeCarrot in (1, 2)
       self.desiredSpeed = carrot_man.desiredSpeed
       self.carrot_cmd_index = carrot_man.carrotCmdIndex
       self.carrot_cmd = carrot_man.carrotCmd
       self.carrot_arg = carrot_man.carrotArg
     else:
       self.nRoadLimitSpeed = 0
+      self._road_limit_live = False
       self.desiredSpeed = 250
       self.carrot_cmd = ""
       self.carrot_arg = ""
@@ -326,6 +335,7 @@ class VCruiseCarrot:
 
     CC = sm['carControl']
     self._update_carrot_man(sm)
+    self._speed_up_limit = self._live_road_limit(CS)  # 0 = carrot_serv's limit may be stale: no model speed-up raise
     if sm.alive['longitudinalPlan']:
       lp = sm['longitudinalPlan']
       self.xState = lp.xState
@@ -699,16 +709,28 @@ class VCruiseCarrot:
           break
     return v_cruise_kph
 
+  def _live_road_limit(self, CS):
+    # carrot_serv keeps its last limit (boot 30, or an old road's) when the stock navigation sends 0. Trust it only while
+    # a source is live: the car reports a limit this cycle (carrot_serv copies CS.speedLimit), or the navigation app / KISA.
+    if self.nRoadLimitSpeed <= 0:
+      return 0
+    if self._road_limit_live:
+      return self.nRoadLimitSpeed
+    # The stock CAN limit can change before the next carrotMan publication.
+    stock = getattr(CS, 'speedLimit', 0)
+    return min(stock, self.nRoadLimitSpeed) if stock > 0 else 0
+
   def _auto_speed_up(self, v_cruise_kph):
     #if self._pause_auto_speed_up:
     #  return v_cruise_kph
     if not self._pause_auto_speed_up and self.applyModelSpeed != 0.0:
       model_kph = self.model_v_kph * abs(self.applyModelSpeed)
-      apply_speed = min(model_kph, self.nRoadLimitSpeed * 1.1)
+      limit = self.nRoadLimitSpeed if self.applyModelSpeed < 0.0 else self._speed_up_limit
+      apply_speed = min(model_kph, limit * 1.1)
 
-      if self.applyModelSpeed < 0.0:
+      if self.applyModelSpeed < 0.0:  # model only lowers the cruise: unchanged
         v_cruise_kph = min(model_kph, apply_speed)
-      elif v_cruise_kph < apply_speed:
+      elif self._speed_up_limit and v_cruise_kph < apply_speed:  # raise only up to a live limit, never a stale one
         v_cruise_kph = apply_speed
 
     road_limit_kph = self.nRoadLimitSpeed * self.autoSpeedUptoRoadSpeedLimit

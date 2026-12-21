@@ -365,3 +365,44 @@ def test_gap_long_press_still_changes_driving_mode():
   helper.params = SimpleNamespace(get_int=values.__getitem__, put_int_nonblocking=values.__setitem__)
   helper._update_cruise_buttons(CS, CC, 80)
   assert values == {"MyDrivingMode": 1, "LongitudinalPersonality": 1}
+
+
+def make_auto_speed_helper(limit):
+  helper = VCruiseCarrot.__new__(VCruiseCarrot)
+  helper._add_log = lambda log: None
+  helper._pause_auto_speed_up = False
+  helper.autoSpeedUptoRoadSpeedLimit, helper.autoRoadSpeedAdjust = 0., 0.
+  helper.autoRoadSpeedLimitOffset, helper.autoNaviSpeedSafetyFactor = -1, 1.
+  helper.v_lead_kph, helper.d_rel = 0, 0
+  helper.nRoadLimitSpeed_last = helper.nRoadLimitSpeed = limit
+  return helper
+
+
+@pytest.mark.parametrize("active, live", [
+  (0, False), (1, True), (2, True),  # navigation app (1, 2 with SDI) / KISA (2)
+  (3, False), (4, False), (5, False), (6, False),  # stock-navi events keep an old value
+])
+def test_only_navigation_or_kisa_make_carrot_road_limit_live(monkeypatch, active, live):
+  import openpilot.selfdrive.car.cruise as cruise
+  helper = VCruiseCarrot.__new__(VCruiseCarrot)
+  monkeypatch.setattr(cruise, "get_carrot_man", lambda sm: SimpleNamespace(
+    nRoadLimitSpeed=30, activeCarrot=active, desiredSpeed=250, carrotCmdIndex=0, carrotCmd="", carrotArg=""))
+  helper._update_carrot_man(None)
+  assert helper._road_limit_live is live
+
+
+@pytest.mark.parametrize("road, live, car_limit, model_speed, expected", [
+  (30, False, 0, 1.1, 20),   # 505 seg 2: a stale boot 30 no longer raises the cruise (was 33)
+  (60, False, 0, 1.1, 20),   # 505 seg 25: a stale 60 on a 30 road no longer raises to 66
+  (60, False, 30, 1.1, 33),  # stock limit fell before carrotMan refreshed
+  (30, False, 60, 1.1, 33),  # no premature increase while waiting for confirmation
+  (40, True, 0, 1.1, 44),    # live navigation / KISA limit: unchanged
+  (40, False, 40, 1.1, 44),  # the car reports a limit this cycle: unchanged
+  (60, False, 0, -1.1, 66),  # model-lowers mode keeps carrot_serv's value as before
+])
+def test_model_speed_up_raises_only_to_a_live_limit(road, live, car_limit, model_speed, expected):
+  helper = make_auto_speed_helper(road)
+  helper.applyModelSpeed, helper.model_v_kph = model_speed, 100.
+  helper._road_limit_live = live
+  helper._speed_up_limit = helper._live_road_limit(car.CarState(speedLimit=car_limit))
+  assert helper._auto_speed_up(20) == pytest.approx(expected)
