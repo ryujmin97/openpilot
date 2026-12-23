@@ -124,6 +124,14 @@ function bootstrap_runtime_dependencies {
     return 1
   fi
 
+  # Carrot imports external EGL images. Use its locked wheel before SCons and UI startup.
+  if [ -f /AGNOS ] && [ "$(< /VERSION)" = "20.8-carrot-bt1" ]; then
+    if ! ensure_python_package "importlib.metadata as md; assert md.version('comma-deps-raylib') == '6.0.0.1.post103'; import raylib" \
+          "comma-deps-raylib==6.0.0.1.post103" 1; then
+      return 1
+    fi
+  fi
+
   ensure_python_package brotli brotli 0
   ensure_python_package usb pyusb 0
 
@@ -190,10 +198,20 @@ function agnos_init {
     MODEL="${MODEL#comma }"
     if [ "$MODEL" = "c3" ] || [ "$MODEL" = "tici" ]; then
       MANIFEST="$DIR/openpilot/system/hardware/tici/agnos-tici.json"
+    elif [[ ! "$MODEL" =~ ^(tizi|mici|c3x|c4)$ ]]; then
+      show_agnos_update_failure "Unknown device model. Cannot select an AGNOS image."
+      return 1
     fi
     echo "AGNOS_PY=${AGNOS_PY}"
     echo "MANIFEST=${MANIFEST}"
     echo "MODEL=${MODEL}"
+
+    # AGNOS 20.8 boot.service fails on a timezone symlink, and timed.py cannot
+    # migrate it before the new OS boots. Store a regular file before switching.
+    if [ -L /data/etc/localtime ]; then
+      sudo cp --remove-destination "$(readlink -f /data/etc/localtime)" /data/etc/localtime || \
+        echo "Could not convert the timezone symlink; continuing."
+    fi
 
     # A completed inactive slot only needs activation and a reboot. Check this
     # before any network or standalone-UI dependency work.
