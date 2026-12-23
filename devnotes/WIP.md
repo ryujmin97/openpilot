@@ -1,5 +1,20 @@
 # WIP
 
+## 353cha (AGNOS 20.8 설치 확인: 정적 검증, 실차 로그, 주행화면 영상, 코드 변경 없음) (Claude, Claude Sonnet 5.6)
+
+**요청.** "AGNOS 관련 코드가 기기에 문제없이 로드되는지 검증" -> rlog 첨부 "정상 설치되었남" -> 주행화면 영상 첨부 "결과 기록" -> Termux.
+
+**설치 전제 검증(샌드박스, carrot-ryu `a7480ae`).** boot·system 이미지를 받아 매니페스트 해시 일치를 확인했다. 20.8 system 이미지를 ARM64 에뮬레이션으로 돌려 런처 `bootstrap_runtime_dependencies`가 `RC=0`으로 끝났다. `agnos.json`은 carrot-ms `e5cae0a1`과 같다. 에뮬레이션 `scons`는 `capnp: --src-prefix: unrecognized option`으로 멈췄다(아래 실차 결과로 보아 에뮬레이션 문제로 추정, 원인 미확정). pytest는 수집 단계에서 중단돼 실행된 테스트가 없다. 펌웨어 이미지 5개(commadist)는 받지 못했다.
+
+**실차 rlog(`0000055c--82357d8cd4--3`, 60초, 89~99 km/h, 내내 engaged).** C3X(`tizi`), OS `20.8-carrot-bt1`, 커밋 `a7480aec`(carrot-ryu), initData `dirty=True`(원인 미확인). 실행 대상 프로세스 모두 실행, PID 변화 없음, onroadEvents·경고 없음, 경고 이상 openpilot logMessage 없음. 카메라 3개 frameId 누락 0, modelV2 평균 26.7 ms·frameDrop 0, panda fault·safetyTxBlocked 0, canValid 정상, GPS fix 60/60, liveCalibration calibrated, thermal green(최고 64°C), 메모리 67%. OS의 `modem.py`·`magic.py`가 돌고 openpilot modem은 중복 실행되지 않았다.
+
+**주행화면 영상(`1000025745.mp4`, 2160x1080, 18프레임, 0.9초, 화면 시계 12-23 12:51:59~12:52:02).** HUD, 한글, 경로·앞차 표시, 내비 안내, 녹화 버튼이 정상으로 그려진다. 표시 속도 109->115 km/h, CPU 69~70°C. 녹화본은 색 보정 전 화면이라 패널 색감은 판단할 수 없다. rlog와는 다른 구간이다.
+
+**새로 본 것: 화면 녹화가 빠르게 재생된다(약 3배로 추정).** `application.py`가 `_record_every_n = 3`프레임마다 ffmpeg에 넘기면서 입력 `-r`은 렌더 fps 그대로 선언한다. carrot-ms에는 `capture_fps`로 고친 커밋(`3211ef42` "web fix")이 있다. AGNOS 이식 diff는 이 부분을 바꾸지 않았다. 코드는 고치지 않았다.
+
+**남은 확인.** 블루투스 연결·소리, 실제 화면 색감, LTE(로그 구간은 Wi-Fi), 부팅·OS 전환 과정(로그에 없음).
+
+
 ## 352cha (AGNOS 20.8 이식, carrot-ryu `f0a5720` -> `a7480ae`) (Claude)
 
 **요청.** "ryu브랜치에 AGNOS 20.8이 적용되었나?" -> 내 기기는 C3X -> 분석 진행 -> "Termux로 적용".
