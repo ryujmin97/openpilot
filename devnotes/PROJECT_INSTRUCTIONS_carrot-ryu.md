@@ -133,32 +133,22 @@ raw.githubusercontent.com의 브랜치명 URL은 CDN 캐시로 인해 최근 pus
 ────────────────────────────────
 코드 변경이 있는 세션과 없는 세션(devnotes/지침 문서만 다루는 세션)을 구분한다.
 
-**코드 변경이 있는 경우 — 순차 전달(코드 → 확인 → devnotes), 세션당 코드 1회 +
-devnotes 1회 push로 종료**
-1. Claude가 carrot-ryu용 코드 변경사항을 작성하고, 코드 반영 스크립트만 먼저
-   전달한다. devnotes는 이 시점에 아직 작성하지 않는다 — 코드 push 결과를 모르는
-   상태로 미리 써두면, 나중에 확인 결과를 반영하려고 devnotes를 다시 고쳐 재push해야
-   하는 불필요한 세 번째 push가 생긴다.
-2. 사용자가 PowerShell에서 그대로 실행 → 임시 clone → 반영 → commit/push → 임시
-   폴더 자동 삭제 → push 로그를 Claude에게 전달.
-3. Claude가 GitHub API/raw 조회(SHA고정)로 실제 반영을 직접 재확인한다(16절). 로그만
-   보고 완료로 단정하지 않는다.
-4. 확인이 끝난 뒤에야 그 확정된 결과(base commit, 검증 내용 포함)를 담아 devnotes
-   반영 스크립트(carrot-ryu-note용)를 작성해 전달한다.
-5. 사용자가 devnotes 스크립트를 실행 → push.
-6. 다음 세션이 두 브랜치의 GitHub 최신 상태부터 이어받는다.
-
-한 세션에서 코드 변경이 여러 건이면, 그 여러 건을 모두 반영·확인한 뒤 devnotes는
-한 번에 몰아서 작성한다(devnotes 1회 push 원칙 유지, 17절의 "의미 있는 단위로
-쪼갠다"와는 별개 — 쪼개는 것은 작업 단위지 push 횟수를 늘리라는 의미가 아니다).
+**코드 변경이 있는 경우 — 한 번 실행으로 코드 + devnotes 전달**
+1. Claude가 스크립트 1개를 전달한다. 스크립트는 코드 커밋(carrot-ryu)과 devnotes
+   커밋(carrot-ryu-note)을 각각 만들어 모든 검사를 마친 뒤, 코드 → devnotes 순서로
+   push한다. 코드 push가 실패하면 devnotes는 push하지 않는다. devnotes에 넣는 코드
+   SHA는 스크립트가 채운다.
+2. 사용자는 한 번 실행하고 로그를 전달한다.
+3. Claude는 GitHub에서 두 브랜치를 직접 확인만 한다(16절). 기록과 다른 점이 있으면
+   알리고, 정정은 다음 반영에 함께 넣는다.
 
 **코드 변경이 없는 경우(devnotes/지침 문서만 다루는 세션)**
 - devnotes 반영 스크립트 1개만 작성해 전달한다. 위 순차 절차(코드 확인 후 devnotes
   작성)는 적용 대상이 아니다 — 애초에 확인할 코드 push가 없기 때문이다.
 
 **공통 원칙**
-- 두 브랜치를 한 스크립트에 섞지 않는다(코드는 carrot-ryu, devnotes는
-  carrot-ryu-note).
+- 코드는 carrot-ryu, devnotes는 carrot-ryu-note에 별도 커밋으로 반영한다(한
+  스크립트에서 처리하되 브랜치 내용은 섞지 않는다).
 - 사용자가 실제로 스크립트를 실행해 push하기 전까지는 "반영된 것"으로 간주하지
   않는다. 실행 로그가 중간에 끊겼거나 스크립트가 끝까지 갔는지 불확실하면, 로그만
   보고 완료로 단정하지 않고 GitHub API/raw 조회로 직접 재확인한다(16절).
@@ -346,8 +336,8 @@ commit) / Note Branch(base commit) / carrot-ms 마지막 검토·동기화 커�
     문제가 파일 내용이 아니라 "해시를 계산하는 그 명령 자체"의 리포지토리 탐색 방식에 있기 때문이다.
 
 **공통 원칙**
-- 코드는 carrot-ryu, devnotes는 carrot-ryu-note — 한 스크립트에 두 브랜치를
-  섞지 않는다. 둘 다 필요하면 스크립트를 나눈다.
+- 코드는 carrot-ryu, devnotes는 carrot-ryu-note — 커밋과 clone은 분리하고,
+  전달은 스크립트 1개로 한다(5절).
 - 인증은 사용자 장치에 이미 설정된 git 인증 수단(Credential Manager, gh CLI 로그인
   등)으로 push 시점에 처리된다. Claude는 어떤 인증정보도 요구·전달받지 않는다
   (15절).

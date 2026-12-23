@@ -1,5 +1,10 @@
 # WIP SYNC
 
+## 2026-12-23 (354차) -- 화면 녹화 배속 수정(carrot-ryu `83dabf3`), 체크포인트 `6ae1dfbb` 유지
+
+- carrot-ms `3211ef42`("web fix")의 녹화 배속 부분에 해당하는 수정만 직접 반영했다(원본 diff는 이 세션에서 대조 못함). 나머지 부분은 미점검.
+- 실차 검증: 미실시.
+
 ## 2026-12-23 (352차) -- AGNOS 20.8 관련 3건 이식(carrot-ryu `a7480ae`), 체크포인트 `6ae1dfbb` 유지
 
 - 반영: `8ecbcf2f`(일부: C3는 19.6.3 유지, `test_c3_modem.py`는 carrot-ryu에 없음), `0122dcd7`(`carrot_serv.py`는 수동), `fbcbef1b`(`CHANGELOG.md` 제외).
