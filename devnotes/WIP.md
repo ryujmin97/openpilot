@@ -1,5 +1,19 @@
 # WIP
 
+## 352cha (AGNOS 20.8 이식, carrot-ryu `f0a5720` -> `a7480ae`) (Claude)
+
+**요청.** "ryu브랜치에 AGNOS 20.8이 적용되었나?" -> 내 기기는 C3X -> 분석 진행 -> "Termux로 적용".
+
+**기기 정정.** 내 기기는 comma **C3X**다. 지침 문서 0절·2절과 이전 기록의 "C3" 표기, C3를 전제로 한 판단은 다시 볼 때 주의한다.
+
+**반영.** Termux `carrot-agnos208-v1.sh`를 사용자가 실행했다. `a7480aec6a098ea7c88362d9bf9af210903ea05c`(부모 `f0a5720`), 17개 파일 +422/-134. carrot-ms `e5cae0a1` 기준: `8ecbcf2f`(버전·`agnos.json`·raylib post103 wheel·modem 서비스 판별·loggerd FFmpeg 링크·updated.py), `0122dcd7`(시간대를 일반 파일로 저장), `fbcbef1b`(C3X 색 이중 보정 방지).
+
+**carrot-ryu 고유 차이.** (1) C3는 `19.6.3-carrot` 유지, `agnos-tici.json` 그대로(19.8 QMI modem 코드가 없음). (2) 런처 `agnos_init`이 OS 전환 전에 `/data/etc/localtime` symlink를 일반 파일로 바꾸는 코드를 추가(자체 작성). (3) `carrot_serv.py`는 `set_time`만 손으로 옮김.
+
+**확인.** GitHub에서 부모·변경량을 확인했고 push된 트리가 샌드박스에서 테스트한 트리와 같다. 샌드박스 pytest 6개 파일 97 passed(`--noconftest`, 저장소 설정 미사용). 스크립트는 로컬 bare 저장소에서 기본과 `core.autocrlf=true` 모의 실행 통과. ruff 경고는 남아 있고 base와 비교하지 않았다. **기기 설치·OS 플래시·네이티브 빌드·주행 모델 동작·실차 검증 미실시.**
+
+**정정/한계.** 0단계에서 지침을 SHA 고정본이 아니라 브랜치 URL로 읽었다.
+
 ## 351cha (데드코드 분석과 정리, carrot-ryu `7ed52f5` -> `f0a5720`) (Claude, Claude Sonnet 5.5)
 
 **요청.** "데드코드분석" 뒤 "제안대로. Termux".

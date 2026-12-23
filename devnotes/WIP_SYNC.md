@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-23 (352차) -- AGNOS 20.8 관련 3건 이식(carrot-ryu `a7480ae`), 체크포인트 `6ae1dfbb` 유지
+
+- 반영: `8ecbcf2f`(일부: C3는 19.6.3 유지, `test_c3_modem.py`는 carrot-ryu에 없음), `0122dcd7`(`carrot_serv.py`는 수동), `fbcbef1b`(`CHANGELOG.md` 제외).
+- 기기는 C3X다. 19.8 전환 커밋 `5bad3dd2`는 버전·이미지 목록·문서·테스트만 바꿨고 20.8이 대체한다.
+- 전체 점검이 아니므로 체크포인트는 전진하지 않는다. 다음 점검 때 위 3건은 반영됨으로 본다.
+- 실차 검증: 미실시.
+
 ## 2026-12-22 (350차) -- carrot-ms `bc54cc3..0fa7157` 5건 제외, 신호등 추적 기능 제외(사용자 확정), 체크포인트 `6ae1dfbb` 유지
 
 - 범위: carrot-ms HEAD `0fa7157ed1778d3f8e6adbca60646e548a0f8666`. 직전 기록 `bc54cc3` 뒤 5건. carrot-ryu `7ed52f5`는 바뀌지 않았다.
