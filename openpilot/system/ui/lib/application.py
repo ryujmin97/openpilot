@@ -22,6 +22,7 @@ from openpilot.common.basedir import BASEDIR
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware import HARDWARE, PC
 from openpilot.system.ui.lib.display_calibration import display_calibration
+from openpilot.system.ui.lib.mkv_stream import mkv_frame_prefix, mkv_header
 from openpilot.system.ui.lib.multilang import multilang
 from openpilot.common.realtime import Ratekeeper
 import datetime
@@ -320,6 +321,8 @@ class GuiApplication:
     self._record_t0 = 0.0
     self._record_every_n = 3
     self._record_frame_idx = 0
+    self._record_timestamped = False  # True while the pipe carries the Matroska stream
+    self._record_first_frame_t: float | None = None
 
     # 54cha: one-shot frame capture, reusing the same render-texture path that
     # already backs recording (see start_recording()/render()'s RECORD branch)
@@ -412,13 +415,9 @@ class GuiApplication:
       "ffmpeg",
       "-v", "warning",
       "-nostats",
-      "-f", "rawvideo",
-      "-pix_fmt", "rgba",
-      "-s", f"{self._width}x{self._height}",
-      # The UI and encoder cannot hold a fixed capture rate, so stamp each frame
-      # with its arrival time. -framerate 1000 keeps the input time base at 1 ms.
-      "-framerate", "1000",
-      "-use_wallclock_as_timestamps", "1",
+      # Matroska input carries each frame's capture time, so playback speed does
+      # not depend on the UI frame rate or on how far the encoder lags behind.
+      "-f", "matroska",
       "-i", "pipe:0",
       "-vf", "vflip,format=yuv420p",
       "-r", str(output_fps),
@@ -438,6 +437,9 @@ class GuiApplication:
 
     self._ffmpeg_proc = subprocess.Popen(ffmpeg_args, stdin=subprocess.PIPE)
     self._ffmpeg_queue = queue.Queue(maxsize=8) # 60 -> 8, 메모리 사용량 줄이기 위해 버퍼 크기 감소
+    self._record_timestamped = True
+    self._record_first_frame_t = None
+    self._ffmpeg_queue.put_nowait(mkv_header(self._width, self._height))
     self._ffmpeg_stop_event = threading.Event()
     self._ffmpeg_thread = threading.Thread(target=self._ffmpeg_writer_thread, daemon=True)
     self._ffmpeg_thread.start()
@@ -603,7 +605,9 @@ class GuiApplication:
         data = self._ffmpeg_queue.get(timeout=1.0)
         if data is None:  # Sentinel to stop
           break
-        self._ffmpeg_proc.stdin.write(data)
+        # A tuple is (container prefix, frame); written separately to avoid copying the frame.
+        for chunk in data if isinstance(data, tuple) else (data,):
+          self._ffmpeg_proc.stdin.write(chunk)
       except queue.Empty:
         if self._ffmpeg_stop_event.is_set():
           break
@@ -978,9 +982,15 @@ class GuiApplication:
           # A saturated encoder queue cannot use another frame. Skip the costly
           # synchronous GPU readback and copy rather than discarding it afterward.
           if self._record_frame_idx % self._record_every_n == 0 and self._ffmpeg_queue is not None and not self._ffmpeg_queue.full():
+            captured_t = time.monotonic()
             image = rl.load_image_from_texture(render_texture.texture)
             data_size = image.width * image.height * 4
             data = bytes(rl.ffi.buffer(image.data, data_size))
+            if self._record_timestamped:
+              if self._record_first_frame_t is None:
+                self._record_first_frame_t = captured_t
+              timestamp_ms = round((captured_t - self._record_first_frame_t) * 1000)
+              data = (mkv_frame_prefix(timestamp_ms, data_size), data)
             try:
               self._ffmpeg_queue.put_nowait(data)  # Async write via background thread
             except queue.Full:
