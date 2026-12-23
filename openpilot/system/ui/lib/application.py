@@ -407,6 +407,8 @@ class GuiApplication:
 
     fps = self._target_fps if self._target_fps > 0 else _DEFAULT_FPS
     output_fps = fps * record_speed
+    # Only every Nth rendered frame is piped, so declare that rate for the input.
+    capture_fps = fps / max(1, self._record_every_n)
 
     ffmpeg_args = [
       "ffmpeg",
@@ -415,7 +417,7 @@ class GuiApplication:
       "-f", "rawvideo",
       "-pix_fmt", "rgba",
       "-s", f"{self._width}x{self._height}",
-      "-r", str(fps),
+      "-r", f"{capture_fps:g}",
       "-i", "pipe:0",
       "-vf", "vflip,format=yuv420p",
       "-r", str(output_fps),
@@ -520,6 +522,7 @@ class GuiApplication:
 
       if RECORD:
         output_fps = fps * RECORD_SPEED
+        capture_fps = fps / max(1, self._record_every_n)
         ffmpeg_args = [
           'ffmpeg',
           '-v', 'warning',          # Reduce ffmpeg log spam
@@ -527,7 +530,7 @@ class GuiApplication:
           '-f', 'rawvideo',         # Input format
           '-pix_fmt', 'rgba',       # Input pixel format
           '-s', f'{self._scaled_width}x{self._scaled_height}',  # Input resolution
-          '-r', str(fps),           # Input frame rate
+          '-r', f'{capture_fps:g}',  # Input frame rate (every Nth frame is piped)
           '-i', 'pipe:0',           # Input from stdin
           '-vf', 'vflip,format=yuv420p',  # Flip vertically and convert to yuv420p
           '-r', str(output_fps),    # Output frame rate (for speed multiplier)
