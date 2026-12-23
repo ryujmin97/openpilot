@@ -407,8 +407,6 @@ class GuiApplication:
 
     fps = self._target_fps if self._target_fps > 0 else _DEFAULT_FPS
     output_fps = fps * record_speed
-    # Only every Nth rendered frame is piped, so declare that rate for the input.
-    capture_fps = fps / max(1, self._record_every_n)
 
     ffmpeg_args = [
       "ffmpeg",
@@ -417,7 +415,10 @@ class GuiApplication:
       "-f", "rawvideo",
       "-pix_fmt", "rgba",
       "-s", f"{self._width}x{self._height}",
-      "-r", f"{capture_fps:g}",
+      # The UI and encoder cannot hold a fixed capture rate, so stamp each frame
+      # with its arrival time. -framerate 1000 keeps the input time base at 1 ms.
+      "-framerate", "1000",
+      "-use_wallclock_as_timestamps", "1",
       "-i", "pipe:0",
       "-vf", "vflip,format=yuv420p",
       "-r", str(output_fps),
