@@ -12,6 +12,12 @@ ROUTE_STEP_M = 10.0
 # 358차: 고속도로·램프에서 앞뒤 점 간격이 모두 이 값 이상인 꼭짓점은 route 감속에서 뺀다(비전에 맡김).
 ROUTE_SPARSE_GAP_M = 200.0
 ROUTE_SPARSE_MASK_M = 100.0
+# 359차: 분기점 뒤 램프 곡률로 진입속도를 계산할 때의 범위와 신뢰 조건.
+RAMP_CURVE_WINDOW_M = 300.0
+RAMP_CURVE_MIN_KPH = 60.0
+RAMP_CURVE_MAX_KPH = 90.0
+RAMP_BEND_RAD = math.radians(20)   # 이 이상 꺾인 점의 앞뒤 선분이
+RAMP_BEND_GAP_M = 60.0             # 이보다 길면 성긴 코너로 보고 계산하지 않는다
 V_CURVE_LOOKUP_BP = [0., 1./800., 1./670., 1./560., 1./440., 1./360., 1./265., 1./190., 1./135., 1./85., 1./55., 1./30., 1./25.]
 V_CRUVE_LOOKUP_VALS = [300, 150, 120, 110, 100, 90, 80, 70, 60, 50, 40, 15, 5]
 
@@ -168,6 +174,25 @@ class RouteGeometry:
     speeds = np.interp(curvature, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS)
     speeds = np.where(curvature < .02, np.maximum(speeds, road_limit), speeds)
     return points - points[0], offsets, speeds
+
+
+def ramp_entry_curve_speed(geometry, junction_at: float, factor: float, deceleration: float):
+  """분기점 뒤 300 m의 곡률로 분기점 목표속도(60~90)를 구한다. 경로를 믿을 수 없으면 None."""
+  end_at = junction_at + RAMP_CURVE_WINDOW_M
+  if junction_at < 0. or end_at > geometry.distance[-1]:
+    return None
+  lengths = np.diff(geometry.distance)
+  lengths_kept = lengths[lengths > 1e-6]
+  bends = np.diff(geometry.turn_sum)
+  longest = np.maximum(lengths_kept[:-1], lengths_kept[1:])
+  inside = (geometry.turn_at >= junction_at - 40.) & (geometry.turn_at <= end_at)
+  if np.any(inside & (bends >= RAMP_BEND_RAD) & (longest >= RAMP_BEND_GAP_M)):
+    return None
+  _, offsets, speeds = geometry.speeds(junction_at, RAMP_CURVE_WINDOW_M, 0.)
+  a = max(.1, deceleration) if math.isfinite(deceleration) else 1.5
+  targets = np.maximum(speeds * factor, 1.) / 3.6
+  at_junction = np.sqrt(targets ** 2 + 2 * a * offsets[:len(targets)]) * 3.6
+  return float(np.clip(np.min(at_junction), RAMP_CURVE_MIN_KPH, RAMP_CURVE_MAX_KPH))
 
 
 def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: float,

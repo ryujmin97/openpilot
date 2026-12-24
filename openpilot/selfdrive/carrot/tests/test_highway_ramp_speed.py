@@ -4,13 +4,13 @@ import numpy as np
 import pytest
 
 from openpilot.selfdrive.carrot.carrot_serv import HIGHWAY_HOLD_M, CarrotServ
-from openpilot.selfdrive.carrot.route_speed import RouteGeometry
+from openpilot.selfdrive.carrot.route_speed import RouteGeometry, ramp_entry_curve_speed
 
 
 def make_serv(**overrides):
   values = dict(autoNaviRampSpeed=60, active_carrot=2, xTurnInfo=4, xDistToTurn=400, nRoadLimitSpeed=100,
                 autoNaviSpeedDecelRate=0.5, ramp_latched=False, highway_context=False, highway_hold_m=0.0,
-                szPosRoadName="")
+                szPosRoadName="", ramp_curve_speed=None, ramp_last_dist=0)
   values.update(overrides)
   serv = SimpleNamespace(**values)
   for name in ("_ramp_entry_speed", "_update_highway_context", "calculate_current_speed"):
@@ -66,3 +66,33 @@ def test_dense_curve_still_slows():
   curve = [(300 + 100 * np.sin(a), 100 * (1 - np.cos(a))) for a in angles]
   geometry = RouteGeometry(polyline([(0, 0), *curve, (400, 500)]))
   assert geometry.speeds(100, 500, 0., skip_sparse=True)[2].min() < 80
+
+
+def arc_route(radius, step_deg=6):
+  angles = np.radians(np.arange(0, 181, step_deg))
+  arc = [(500 + radius * np.sin(a), radius * (1 - np.cos(a))) for a in angles]
+  return RouteGeometry(polyline([(0, 0), (250, 0), *arc, (100, 2 * radius)]))
+
+
+def test_curve_speed_follows_radius_and_is_clamped():
+  tight, wide = arc_route(80), arc_route(200)
+  assert ramp_entry_curve_speed(tight, 500, 1.0, 1.2) == 60
+  assert 65 < ramp_entry_curve_speed(wide, 500, 1.0, 1.2) < 80
+  straight = RouteGeometry(polyline([(0, 0), (500, 0), (1000, 0)]))
+  assert ramp_entry_curve_speed(straight, 500, 1.0, 1.2) == 90
+
+
+def test_curve_speed_unusable_route():
+  assert ramp_entry_curve_speed(RouteGeometry(polyline([(0, 0), (600, 0)])), 500, 1.0, 1.2) is None
+  corner = RouteGeometry(polyline([(0, 0), (600, 0), (800, 300), (900, 600)]))
+  assert ramp_entry_curve_speed(corner, 500, 1.0, 1.2) is None
+
+
+def test_computed_speed_replaces_setting_until_guidance_changes():
+  serv = make_serv(xDistToTurn=20)
+  serv._ramp_entry_speed()
+  serv.ramp_curve_speed = 80.0
+  assert serv._ramp_entry_speed() == 80
+  serv.xDistToTurn = 800
+  serv._ramp_entry_speed()
+  assert serv.ramp_curve_speed is None

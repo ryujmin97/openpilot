@@ -34,7 +34,7 @@ from openpilot.system.hardware import PC
 from openpilot.selfdrive.navd.helpers import Coordinate
 
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
-from openpilot.selfdrive.carrot.route_speed import RouteGeometry, ROUTE_STEP_M, route_horizon, route_turn_speed_preview
+from openpilot.selfdrive.carrot.route_speed import RouteGeometry, ROUTE_STEP_M, route_horizon, route_turn_speed_preview, ramp_entry_curve_speed
 from openpilot.selfdrive.carrot.curve_speed import VisionCurveSpeed, curve_speed
 from openpilot.selfdrive.carrot.carrot_navi_control import CarrotNaviControl
 from openpilot.selfdrive.carrot import gdrive_upload
@@ -715,6 +715,12 @@ class CarrotMan:
     at = geometry.position(self.navi_points_start_index, start_point)
     # 진출 램프 600 m 시야(223/224차)는 유지한다: 속도 기반 시야(300~800 m)와 둘 중 긴 쪽을 쓴다.
     horizon = max(route_horizon(v_ego, deceleration), lookahead_m)
+    # 359차: 고속도로 진출 안내 중이면 분기점 뒤 곡률로 진입속도를 한 번 구한다(carrot_serv가 고정해 쓴다).
+    x_dist = getattr(self.carrot_serv, 'xDistToTurn', 0)
+    if (getattr(self.carrot_serv, 'xTurnInfo', -1) in (3, 4) and 0 < x_dist <= 1000
+        and getattr(self.carrot_serv, 'ramp_curve_speed', 0) is None):
+      self.carrot_serv.ramp_curve_speed = ramp_entry_curve_speed(
+        geometry, at + x_dist, max(.01, self.carrot_serv.mapTurnSpeedFactor), deceleration)
     # 358차: 고속도로·램프에서는 성긴 꼭짓점을 급커브로 보지 않는다.
     _, _, raw = geometry.speeds(at, horizon, 0., skip_sparse=getattr(self.carrot_serv, 'highway_context', False))
     speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed)

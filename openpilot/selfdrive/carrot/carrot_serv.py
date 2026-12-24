@@ -196,6 +196,8 @@ class CarrotServ:
     self.highway_context = False
     self.highway_hold_m = 0.0
     self.ramp_latched = False
+    self.ramp_curve_speed = None  # 359차: 경로 곡률로 구한 진입속도(None이면 설정값)
+    self.ramp_last_dist = 0
     self.xDistToTurn = 0
     self.xTurnInfoNext = -1
     self.xDistToTurnNext = 0
@@ -407,13 +409,19 @@ class CarrotServ:
   def _ramp_entry_speed(self):
     if self.autoNaviRampSpeed <= 0 or self.active_carrot <= 1 or self.xTurnInfo not in (3, 4) or self.xDistToTurn <= 0:
       self.ramp_latched = False
+      self.ramp_curve_speed = None
       return 250
+    # 남은 거리가 크게 늘면 다음 분기 안내이므로 계산값을 버린다.
+    if self.xDistToTurn > self.ramp_last_dist + 100:
+      self.ramp_curve_speed = None
+    self.ramp_last_dist = self.xDistToTurn
     highway = self.nRoadLimitSpeed >= RAMP_HIGHWAY_LIMIT_KPH
     if highway and self.xDistToTurn <= RAMP_LATCH_DIST_M:
       self.ramp_latched = True
     if not (highway or self.ramp_latched):
       return 250
-    return self.calculate_current_speed(self.xDistToTurn, self.autoNaviRampSpeed, RAMP_SAFE_SEC, self.autoNaviSpeedDecelRate)
+    target = self.ramp_curve_speed if self.ramp_curve_speed is not None else self.autoNaviRampSpeed
+    return self.calculate_current_speed(self.xDistToTurn, target, RAMP_SAFE_SEC, self.autoNaviSpeedDecelRate)
 
   def calculate_current_speed(self, left_dist, safe_speed_kph, safe_time, safe_decel_rate):
     safe_speed = safe_speed_kph / 3.6
