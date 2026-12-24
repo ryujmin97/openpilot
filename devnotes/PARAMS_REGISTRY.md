@@ -1,5 +1,9 @@
 # PARAMS REGISTRY
 
+## 고속도로 램프 진입 감속 (358cha)
+- `AutoNaviRampSpeed` (PERSISTENT, INT, 기본 60, km/h, 0은 끔). CarrotWeb 감속제어 설정.
+- 코드 상수: `carrot_serv.py` RAMP_HIGHWAY_LIMIT_KPH 80, RAMP_LATCH_DIST_M 1000, RAMP_SAFE_SEC 2.0, HIGHWAY_HOLD_M 1000. `route_speed.py` ROUTE_SPARSE_GAP_M 200, ROUTE_SPARSE_MASK_M 100.
+
 ## route 후보 속도 근접-직선 슬루 필터 파라미터 (161차 신규, candidate3)
 - 코드 리터럴(Params 시스템 아님, `openpilot/selfdrive/carrot/carrot_man.py`의 `carrot_navi_route()` 내부 상수): 곡률 게이트 상한 `0.003`(이 값 미만일 때만 슬루 제한 적용, 곡률 리스트가 비어도 0.0으로 간주해 게이트 통과), 사이클당 최대 변화폭 `navi_route_speed_max_delta = 1.0`(km/h, 20Hz 기준 초당 ±20km/h에 해당).
 - 상태 변수: `self.navi_route_speed_filt`(이전 사이클 출력값). `self.navi_points_start_index = 0`으로 리셋되는 9개 지점(`__init__` 포함) 전부에서 함께 `None`으로 리셋됨 -- 경로/목적지 변경 시 옛 속도 대역에 필터가 묶여 수 초간 새 값을 못 따라가는 걸 방지.
