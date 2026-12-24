@@ -266,6 +266,7 @@
                 "AutoCurveSpeedLowerLimit",
                 "TurnSpeedControlMode",
                 "MapTurnSpeedFactor",
+                "AutoNaviRampSpeed",
                 "ApplyModelSpeed"
               ]
             },
@@ -3552,6 +3553,22 @@
       "unit": 10,
       "display_unit": "distanceCm",
       "risk": "high"
+    },
+    {
+      "group": "감속제어",
+      "name": "AutoNaviRampSpeed",
+      "title": "고속도로 램프 진입속도(60)",
+      "descr": "고속도로(제한속도 80 이상)에서 IC·JC 진출 안내가 있으면 분기점까지 이 속도로 미리 감속합니다. 감속 정도는 과속카메라 감속율을 따릅니다. 0은 사용 안 함입니다.",
+      "egroup": "SPEED",
+      "etitle": "Highway ramp entry speed(60)",
+      "edescr": "On highways (limit 80 or higher), slows to this speed before an IC/JC exit using the camera deceleration rate. 0 turns it off.",
+      "cgroup": "速度控制",
+      "ctitle": "高速匝道进入速度(60)",
+      "cdescr": "在高速公路（限速80以上）有出口引导时，在分岔点前按摄像头减速率减到该速度。0为关闭。",
+      "min": 0,
+      "max": 100,
+      "default": 60,
+      "unit": 5
     },
     {
       "group": "감속제어",

@@ -9,6 +9,9 @@ import numpy as np
 ROUTE_RESPONSE_SECONDS = 2.0
 ROUTE_EXTRA_LEAD_SECONDS = 2.0
 ROUTE_STEP_M = 10.0
+# 358차: 고속도로·램프에서 앞뒤 점 간격이 모두 이 값 이상인 꼭짓점은 route 감속에서 뺀다(비전에 맡김).
+ROUTE_SPARSE_GAP_M = 200.0
+ROUTE_SPARSE_MASK_M = 100.0
 V_CURVE_LOOKUP_BP = [0., 1./800., 1./670., 1./560., 1./440., 1./360., 1./265., 1./190., 1./135., 1./85., 1./55., 1./30., 1./25.]
 V_CRUVE_LOOKUP_VALS = [300, 150, 120, 110, 100, 90, 80, 70, 60, 50, 40, 15, 5]
 
@@ -108,6 +111,8 @@ class RouteGeometry:
     valid = np.flatnonzero(lengths > 1e-6)
     headings = np.unwrap(np.arctan2(segments[valid, 1], segments[valid, 0]))
     self.turn_at = self.distance[valid[1:]]
+    kept = lengths[valid]
+    self.sparse_at = self.turn_at[(kept[:-1] >= ROUTE_SPARSE_GAP_M) & (kept[1:] >= ROUTE_SPARSE_GAP_M)]
     self.turn_sum = np.r_[0., np.cumsum(np.abs(np.diff(headings)))]
 
   def position(self, index: int, point) -> float:
@@ -115,7 +120,7 @@ class RouteGeometry:
     at = self.distance[index] + np.linalg.norm(xy - self.xy[index])
     return float(min(max(at, self.distance[index]), self.distance[index + 1]))
 
-  def speeds(self, at: float, horizon: float, road_limit: float):
+  def speeds(self, at: float, horizon: float, road_limit: float, skip_sparse: bool = False):
     count = int(min(horizon, self.distance[-1] - at) // ROUTE_STEP_M) + 1
     offsets = np.arange(count, dtype=float) * ROUTE_STEP_M
     sample_at = at + offsets
@@ -157,6 +162,9 @@ class RouteGeometry:
     begin = np.searchsorted(self.turn_at, positions - 1e-4)
     end = np.searchsorted(self.turn_at, positions + 80., side='right')
     curvature = np.where(self.turn_sum[end] - self.turn_sum[begin] > 1e-5, curvature, 0.)
+    if skip_sparse and len(self.sparse_at):
+      near = np.any(np.abs(positions[:, None] - self.sparse_at[None, :]) <= ROUTE_SPARSE_MASK_M, axis=1)
+      curvature = np.where(near, 0., curvature)
     speeds = np.interp(curvature, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS)
     speeds = np.where(curvature < .02, np.maximum(speeds, road_limit), speeds)
     return points - points[0], offsets, speeds

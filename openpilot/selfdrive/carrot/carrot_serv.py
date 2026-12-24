@@ -101,6 +101,13 @@ def map_turn_speed_factor(setting_percent):
   return float(setting_percent) * 0.01 * ROUTE_TURN_SPEED_BASE_SCALE
 
 
+# 358차: 고속도로 IC·JC 진출 안내(xTurnInfo 3/4)가 있으면 분기점까지 램프 진입속도로 미리 감속한다.
+RAMP_HIGHWAY_LIMIT_KPH = 80   # 이 제한속도 이상이면 고속도로로 본다
+RAMP_LATCH_DIST_M = 1000      # 이 거리 안에서 고속도로였으면 제한속도 표시가 바뀌어도 분기점까지 유지
+RAMP_SAFE_SEC = 2.0           # 진입속도에 도달하는 지점을 분기점 앞 이 시간만큼 당긴다
+HIGHWAY_HOLD_M = 1000.0       # 고속도로를 벗어난 뒤(램프) 이 거리까지는 고속도로 구간으로 본다
+
+
 _NOT_READ = object()
 
 
@@ -186,6 +193,9 @@ class CarrotServ:
     self.rear_camera_events = []
 
     self.xTurnInfo = -1
+    self.highway_context = False
+    self.highway_hold_m = 0.0
+    self.ramp_latched = False
     self.xDistToTurn = 0
     self.xTurnInfoNext = -1
     self.xDistToTurnNext = 0
@@ -281,6 +291,7 @@ class CarrotServ:
     self.autoTurnControlSpeedTurn = self.params.get_int("AutoTurnControlSpeedTurn")
     self.autoTurnMapChange = self.params.get_int("AutoTurnMapChange")
     self.autoTurnControl = self.params.get_int("AutoTurnControl")
+    self.autoNaviRampSpeed = self.params.get_int("AutoNaviRampSpeed")
     self.autoTurnControlTurnEnd = self.params.get_int("AutoTurnControlTurnEnd")
     #self.autoNaviSpeedDecelRate = float(self.params.get_int("AutoNaviSpeedDecelRate")) * 0.01
     self.autoCurveSpeedLowerLimit = int(self.params.get("AutoCurveSpeedLowerLimit"))
@@ -386,6 +397,23 @@ class CarrotServ:
 
     self.traffic_light_q.append((x,y,color,cnf))
 
+
+  def _update_highway_context(self, delta_dist):
+    # 램프에서는 제한속도가 40~50으로 바뀌므로 도로명과 직전 주행거리도 함께 본다.
+    on_highway = self.nRoadLimitSpeed >= RAMP_HIGHWAY_LIMIT_KPH or "고속도로" in (self.szPosRoadName or "")
+    self.highway_hold_m = HIGHWAY_HOLD_M if on_highway else max(0.0, self.highway_hold_m - max(0.0, delta_dist))
+    self.highway_context = on_highway or self.highway_hold_m > 0
+
+  def _ramp_entry_speed(self):
+    if self.autoNaviRampSpeed <= 0 or self.active_carrot <= 1 or self.xTurnInfo not in (3, 4) or self.xDistToTurn <= 0:
+      self.ramp_latched = False
+      return 250
+    highway = self.nRoadLimitSpeed >= RAMP_HIGHWAY_LIMIT_KPH
+    if highway and self.xDistToTurn <= RAMP_LATCH_DIST_M:
+      self.ramp_latched = True
+    if not (highway or self.ramp_latched):
+      return 250
+    return self.calculate_current_speed(self.xDistToTurn, self.autoNaviRampSpeed, RAMP_SAFE_SEC, self.autoNaviSpeedDecelRate)
 
   def calculate_current_speed(self, left_dist, safe_speed_kph, safe_time, safe_decel_rate):
     safe_speed = safe_speed_kph / 3.6
@@ -1423,6 +1451,7 @@ class CarrotServ:
     self.xSpdDist = max(self.xSpdDist - delta_dist, -1000)
     self.xDistToTurn = self.xDistToTurn - delta_dist
     self.xDistToTurnNext = self.xDistToTurnNext - delta_dist
+    self._update_highway_context(delta_dist)
     self.active_count = max(self.active_count - 1, 0)
     self.active_sdi_count = max(self.active_sdi_count - 1, 0)
     self.active_kisa_count = max(self.active_kisa_count - 1, 0)
@@ -1550,6 +1579,7 @@ class CarrotServ:
       (vehicle_school_zone_speed, "school"),
       (vehicle_section_zone_speed, "hda_section"),
       (limit_speed, "road"),
+      (self._ramp_entry_speed(), "atc"),
     ]
     if self.turnSpeedControlMode in [1,2]:
       speed_n_sources.append((max(abs(vturn_speed), self.autoCurveSpeedLowerLimit), "vturn"))

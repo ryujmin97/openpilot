@@ -715,7 +715,8 @@ class CarrotMan:
     at = geometry.position(self.navi_points_start_index, start_point)
     # 진출 램프 600 m 시야(223/224차)는 유지한다: 속도 기반 시야(300~800 m)와 둘 중 긴 쪽을 쓴다.
     horizon = max(route_horizon(v_ego, deceleration), lookahead_m)
-    _, _, raw = geometry.speeds(at, horizon, 0.)
+    # 358차: 고속도로·램프에서는 성긴 꼭짓점을 급커브로 보지 않는다.
+    _, _, raw = geometry.speeds(at, horizon, 0., skip_sparse=getattr(self.carrot_serv, 'highway_context', False))
     speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed)
 
     # carrot_serv.update_navi()가 같은 계수와 하한을 적용하므로, 제동 기울기가 아니라 그 목표속도 기준으로 계획한다.
