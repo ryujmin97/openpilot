@@ -1,5 +1,13 @@
 # WIP
 
+## 363cha (NNFF 설정 항목에 재부팅 필요 표기, carrot-ryu `0e7b2fb` -> `653759f`) (Claude, Claude Sonnet 5.6)
+
+**요청.** CarrotWeb NNFF 메뉴에 재부팅 필요 표기.
+
+**변경.** `carrot_settings.json`의 `NNFF` 제목과 설명(ko/en/zh)만 수정. 제어 코드와 설정값 변경 없음. 전체 SHA `653759fef2882f5b39754b0b4c4e3be437814daf`.
+
+**검증.** 설정 JSON 파싱, 설정 관련 pytest(샌드박스). CarrotWeb 화면 확인: 미실시.
+
 ## 362cha (CarrotWeb 설정에 NNFF 토글 추가, carrot-ryu `12f1688` -> `0e7b2fb`) (Claude, Claude Sonnet 5.6)
 
 **요청.** NNFF를 CarrotWeb 설정 메뉴에 추가.
