@@ -1,5 +1,8 @@
 # PARAMS REGISTRY
 
+## NNFF 토글 (362cha)
+- `NNFF` (PERSISTENT, INT, 기본 0). CarrotWeb 조향튜닝 설정. 다음 시동 때 적용. `NNFFLite`는 메뉴에 없음.
+
 ## 고속도로 램프 진입 감속 (358cha)
 - `AutoNaviRampSpeed` (PERSISTENT, INT, 기본 60, km/h, 0은 끔). CarrotWeb 감속제어 설정.
 - 코드 상수: `carrot_serv.py` RAMP_HIGHWAY_LIMIT_KPH 80, RAMP_LATCH_DIST_M 1000, RAMP_SAFE_SEC 2.0, HIGHWAY_HOLD_M 1000. `route_speed.py` ROUTE_SPARSE_GAP_M 200, ROUTE_SPARSE_MASK_M 100.

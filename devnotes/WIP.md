@@ -1,5 +1,15 @@
 # WIP
 
+## 362cha (CarrotWeb 설정에 NNFF 토글 추가, carrot-ryu `12f1688` -> `0e7b2fb`) (Claude, Claude Sonnet 5.6)
+
+**요청.** NNFF를 CarrotWeb 설정 메뉴에 추가.
+
+**변경.** `carrot_settings.json`의 `조향튜닝` 그룹 `LatSmoothSec` 다음에 `NNFF` 토글(기본 0, risk high) 추가. 키는 `params_keys.h`에 이미 있다. 제어 코드 변경 없음. 전체 SHA `0e7b2fb95cf48a757c088a23b66bfd004b715b7d`.
+
+**동작.** 다음 시동(또는 재부팅) 때 적용. DH는 `lat_models/HYUNDAI_GENESIS.json`을 쓰고, 시작 알림 `NNFF Torque Controller loaded`가 뜨도록 코드가 되어 있다.
+
+**검증.** 설정 JSON 파싱, 설정 관련 pytest(샌드박스). CarrotWeb 화면, 실차 검증: 미실시. 361cha 지연 보상도 실차 검증 전이라 함께 켜면 효과를 구분하기 어렵다.
+
 ## 361cha (차선 미사용 모드 곡률 2차 평활의 지연 보상, carrot-ryu `949df69` -> `12f1688`) (Claude, Claude Sonnet 5.6)
 
 **요청.** 주행·조향 코드 분석 뒤 3번 항목 코드 변경. Termux.
