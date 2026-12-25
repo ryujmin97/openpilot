@@ -1,5 +1,19 @@
 # WIP
 
+## 361cha (차선 미사용 모드 곡률 2차 평활의 지연 보상, carrot-ryu `949df69` -> `12f1688`) (Claude, Claude Sonnet 5.6)
+
+**요청.** 주행·조향 코드 분석 뒤 3번 항목 코드 변경. Termux.
+
+**원인(코드 확인).** 차선 미사용 모드의 목표 곡률은 `modeld`에서 평활한 뒤 `controlsd`가 `laneless_curvature_smooth_tau`(0.10초, 30 km/h 미만 직선·완만 구간 최대 0.26초)로 한 번 더 평활한다. `lagd`는 평활 뒤 `controlsState.desiredCurvature`로 지연을 재므로 이 2차 평활은 `modeld`의 지연 보상에 없었다.
+
+**변경.** `modeld.py`의 `lat_action_t`에 같은 함수의 tau를 더한다. `controlsd`의 필터는 그대로 둔다(저속 떨림 억제). 전체 SHA `12f1688a40cffcbb0f80c4350a31671c58741c25`.
+
+**영향.** 조향 목표를 약 0.10초(저속 직선 최대 0.26초) 앞 시점으로 계산한다. 모델이 `action_t` 입력에 얼마나 반응하는지는 확인하지 않았다. 차선 모드의 조향 경로는 `modeld` 곡률을 쓰지 않는다.
+
+**검증.** `py_compile`, 필터 지연 수치 계산(80 km/h 0.095초). pytest, 로그 재생, 실차 검증: 미실시.
+
+**같은 분석의 다른 항목(미적용).** `SteerRatioRate` 90, `LatSmoothSec` 30(9/12 백업 값, 현재 값 모름), NNFF 시험, 토크 방식 사전 양보, `LeadAccelResponse`, `ComfortBand` 가설.
+
 ## 360cha (시내 커브 감속 확대, 램프 분기 뒤 급감속 완화, carrot-ryu `1510a2d` -> `949df69`) (Claude, Claude Sonnet 5.6)
 
 **요청.** 시뮬레이션 결과를 보고 개선. Termux.
