@@ -190,9 +190,9 @@ def ramp_entry_curve_speed(geometry, junction_at: float, factor: float, decelera
     return None
   _, offsets, speeds = geometry.speeds(junction_at, RAMP_CURVE_WINDOW_M, 0.)
   a = max(.1, deceleration) if math.isfinite(deceleration) else 1.5
-  targets = np.maximum(speeds * factor, 1.) / 3.6
-  at_junction = np.sqrt(targets ** 2 + 2 * a * offsets[:len(targets)]) * 3.6
-  return float(np.clip(np.min(at_junction), RAMP_CURVE_MIN_KPH, RAMP_CURVE_MAX_KPH))
+  at_junction = route_turn_speed_preview(np.maximum(speeds * factor, 1.), ROUTE_STEP_M,
+                                         RAMP_CURVE_MAX_KPH / 3.6, a)
+  return float(np.clip(at_junction, RAMP_CURVE_MIN_KPH, RAMP_CURVE_MAX_KPH))
 
 
 def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: float,

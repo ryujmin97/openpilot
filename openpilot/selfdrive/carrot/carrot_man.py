@@ -184,8 +184,13 @@ ROUTE_STRAIGHT_SLEW_KMH = 1.0
 ROUTE_ROAD_LIMIT_FLOOR_CURVATURE = 0.02
 
 
-def route_speeds_with_road_limit(raw_speeds, road_limit):
-  floor_from = float(np.interp(ROUTE_ROAD_LIMIT_FLOOR_CURVATURE, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
+# 360차: 고속도로가 아니면 반경 150 m까지의 커브는 도로제한속도로 올리지 않고 감속한다.
+# 고속도로는 지도선 꺾임 오감속을 피하려고 기존 50 m 기준을 유지한다.
+ROUTE_CITY_FLOOR_CURVATURE = 1.0 / 150.0
+
+
+def route_speeds_with_road_limit(raw_speeds, road_limit, floor_curvature=ROUTE_ROAD_LIMIT_FLOOR_CURVATURE):
+  floor_from = float(np.interp(floor_curvature, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
   return np.where(raw_speeds > floor_from, np.maximum(raw_speeds, road_limit), raw_speeds)
 
 # 347차: 램프에서 route 속도가 0.4초 주기로 90~100 <-> 50~60을 오가는 문제(실차 로그 route 00000551 세그먼트 75/76,
@@ -723,7 +728,9 @@ class CarrotMan:
         geometry, at + x_dist, max(.01, self.carrot_serv.mapTurnSpeedFactor), deceleration)
     # 358차: 고속도로·램프에서는 성긴 꼭짓점을 급커브로 보지 않는다.
     _, _, raw = geometry.speeds(at, horizon, 0., skip_sparse=getattr(self.carrot_serv, 'highway_context', False))
-    speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed)
+    floor_curvature = (ROUTE_ROAD_LIMIT_FLOOR_CURVATURE if getattr(self.carrot_serv, 'highway_context', False)
+                       else ROUTE_CITY_FLOOR_CURVATURE)
+    speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed, floor_curvature)
 
     # carrot_serv.update_navi()가 같은 계수와 하한을 적용하므로, 제동 기울기가 아니라 그 목표속도 기준으로 계획한다.
     factor = max(.01, self.carrot_serv.mapTurnSpeedFactor)

@@ -5,6 +5,7 @@ import pytest
 
 from openpilot.selfdrive.carrot.carrot_serv import HIGHWAY_HOLD_M, CarrotServ
 from openpilot.selfdrive.carrot.route_speed import RouteGeometry, ramp_entry_curve_speed
+from openpilot.selfdrive.carrot.carrot_man import ROUTE_CITY_FLOOR_CURVATURE, route_speeds_with_road_limit
 
 
 def make_serv(**overrides):
@@ -96,3 +97,15 @@ def test_computed_speed_replaces_setting_until_guidance_changes():
   serv.xDistToTurn = 800
   serv._ramp_entry_speed()
   assert serv.ramp_curve_speed is None
+
+
+def test_city_floor_is_lower_than_highway_floor():
+  raw = np.array([55.0, 90.0])  # 반경 약 110 m, 265 m
+  assert list(route_speeds_with_road_limit(raw, 100)) == [100, 100]
+  assert list(route_speeds_with_road_limit(raw, 100, ROUTE_CITY_FLOOR_CURVATURE)) == [55, 100]
+
+
+def test_ramp_target_keeps_route_response_lead():
+  # 분기점 목표속도는 route 미리보기와 같은 여유를 둔다(단순 제동거리식보다 낮다).
+  target = ramp_entry_curve_speed(arc_route(80), 350, 1.0, 1.2)
+  assert 60 <= target < 90
