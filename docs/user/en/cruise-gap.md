@@ -48,11 +48,13 @@ Modes set maximum acceleration, braking allowance and base time gap, and cap the
 | Value | Mode | Max acceleration | `comfort_brake` | Time gap | Lead response cap |
 |---:|---|---:|---:|---:|---:|
 | 1 | Eco | ×0.9 | ×1.0 | ×1.1 | 2 |
-| 2 | Safe | ×0.8 | ×0.9 | ×1.2 | 3 |
+| 2 | Safe | ×0.8 | ×0.9 | ×1.2 | 5 |
 | 3 | Normal | ×1.0 | ×1.0 | ×1.0 | Selected value |
 | 4 | High | ×1.2 | ×1.0 | ×1.0 | Selected value |
 
-The gap-specific `LeadAccelResponseTF1`–`TF4` choice or common `LeadAccelResponse` is resolved before the mode cap. A selected 5 becomes 3 in Safe or 2 in Eco, while lower choices such as 1 and 0 are never raised. The same caps apply in manual modes, without changing stored settings.
+The gap-specific `LeadAccelResponseTF1`–`TF4` choice or common `LeadAccelResponse` is resolved before the mode cap. Safe keeps the selected response; only Eco caps it at 2, and lower choices such as 1 and 0 are never raised. The same caps apply in manual modes, without changing stored settings.
+
+With following gap 1 and response 5, the following target shortens by at most 0.5 m, only while crawling steadily behind the same lead with spare room. This adjustment is off at standstill.
 
 A smaller `comfort_brake` increases the calculated stopping-distance term. Every response level retains user TF, `SpeedTFFactor` and the mode gap multiplier; temporary gap-recovery headroom and deceleration allowance remain separate.
 
@@ -298,7 +300,7 @@ Lead speed at or below 0.3m/s holds extra TF. From 0.3 to 5m/s, recovery strengt
 
 Capture uses actual distance minus the base target distance, with a 1m/s minimum divisor at low ego speed. Without excess over the base target including braking-distance terms, there is no new extra TF. Only the MPC comfort reference changes; physical lead positions, base TF, danger constraints and braking limits stay unchanged. Temporary TF does not guarantee a particular braking onset or ride quality. Ego-deceleration `TFollowDecelBoost` remains separate existing TF processing.
 
-Lead response uses the final level after the mode cap. A selected 5 uses level 3 in Safe or level 2 in Eco, including that level’s gap-recovery headroom. No separate mode-specific jerk adjustment or former Safe-only acceleration taper is stacked on top. Level 5 in Normal and High retains maximum response.
+Lead response uses the final level after the mode cap. A selected 5 stays 5 in Safe and uses level 2 in Eco, including that level’s gap-recovery headroom. No separate mode-specific jerk adjustment or former Safe-only acceleration taper is stacked on top. Level 5 in Normal and High retains maximum response.
 
 ### Adjustment sequence
 

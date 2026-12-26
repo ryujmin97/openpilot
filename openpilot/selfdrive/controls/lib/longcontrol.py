@@ -68,6 +68,7 @@ class LongControl:
                              (CP.longitudinalTuning.kiBP, CP.longitudinalTuning.kiV),
                              k_f=CP.longitudinalTuning.kf, rate=1 / DT_CTRL)
     self.last_output_accel = 0.0
+    self.recent_gas_time = 0.0
     self.coasting = CruiseCoastingControl()
 
 
@@ -108,6 +109,9 @@ class LongControl:
 
   def update(self, active, CS, long_plan, accel_limits, t_since_plan, radarState):
 
+    # On re-entry the reset plan can still contain the driver's positive aEgo.
+    # Never add propulsion toward a close, slowing lead during that handover.
+    self.recent_gas_time = 1.0 if getattr(CS, "gasPressed", False) else max(0., self.recent_gas_time - DT_CTRL)
     soft_hold_active = CS.softHoldActive > 0
     a_target_ff = long_plan.aTarget
     v_target_now = long_plan.vTargetNow
@@ -179,6 +183,13 @@ class LongControl:
         output_accel = self.coasting.apply(output_accel, relief, DT_CTRL)
       else:
         self.coasting.reset()
+
+    if (self.hyundai_fixed_longitudinal_tuning and self.recent_gas_time > 0.
+        and self.long_control_state == LongCtrlState.pid and output_accel > 0.
+        and not CS.gasPressed and 0.3 < CS.vEgo < 3.0):
+      lead = radarState.leadOne
+      if lead.status and lead.radar and 0. < lead.dRel < 8. and lead.vRel < -0.2:
+        output_accel = 0.
 
     self.last_output_accel = np.clip(output_accel, accel_limits[0], accel_limits[1])
     return self.last_output_accel, a_target_ff, j_target_now

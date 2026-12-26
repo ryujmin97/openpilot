@@ -175,3 +175,30 @@ def test_other_brands_keep_adjustable_single_point_tuning():
   assert control.pid._k_p == ([0.0], [0.85])
   assert control.pid._k_i == ([0.0], [0.025])
   assert control.pid.k_f == 1.2
+
+
+def stop_inputs(*, soft_hold=0, a_ego=0., nearby=False):
+  cs = SimpleNamespace(softHoldActive=soft_hold, vEgo=.1, aEgo=a_ego, brakePressed=False,
+                       cruiseState=SimpleNamespace(standstill=False))
+  plan = SimpleNamespace(aTarget=-.5, vTargetNow=.1, jTargetNow=0., shouldStop=True)
+  radar = SimpleNamespace(leadOne=SimpleNamespace(status=nearby, dRel=3.))
+  return cs, plan, radar
+
+
+@pytest.mark.parametrize("closing, target, expected", [(True, .4, 0.), (True, -.4, -.4), (False, .4, .4)])
+def test_pedal_reentry_near_lead(monkeypatch, closing, target, expected):
+  monkeypatch.setattr(longcontrol_module, "Params", RejectingParams)
+  control = LongControl(make_cp())
+  cs, plan, radar = stop_inputs()
+  cs.vEgo = plan.vTargetNow = 1.8
+  plan.shouldStop, plan.aTarget = False, target
+  radar.leadOne = SimpleNamespace(status=True, radar=True, dRel=5.5, vRel=-1. if closing else .3)
+  cs.gasPressed = True
+  control.update(False, cs, plan, (-3.5, 2.), 0., radar)
+  cs.gasPressed = False
+  for _ in range(35):
+    control.update(False, cs, plan, (-3.5, 2.), 0., radar)
+  assert control.update(True, cs, plan, (-3.5, 2.), 0., radar)[0] == pytest.approx(expected)
+  for _ in range(101):
+    output = control.update(True, cs, plan, (-3.5, 2.), 0., radar)[0]
+  assert output == pytest.approx(target)

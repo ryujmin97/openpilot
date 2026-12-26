@@ -11,6 +11,8 @@ from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, N
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan
+from openpilot.cereal import log
+from openpilot.selfdrive.controls.lib.queue_follow import QueueFollow
 from openpilot.selfdrive.controls.lib.cutin_predecel import (
   apply_cutin_predecel_accel_limit,
   get_cutin_predecel_accel_limit,
@@ -51,6 +53,7 @@ class LongitudinalPlanner:
     self.output_v_target_now = 0.0
     self.output_j_target_now = 0.0
     self.output_should_stop = False
+    self.queue_follow = QueueFollow()
     self.lead_preview = 0.0
     self.lead_preview_action_time = 0.0
     self.lead_preview_accel = 0.0
@@ -208,6 +211,23 @@ class LongitudinalPlanner:
     )
     self.mpc.set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
+    queue_enabled = (
+      carrot.leadAccelResponse == 5 and sm['selfdriveState'].personality == log.LongitudinalPersonality.aggressive
+      and self.mpc.mode == 'acc' and not reset_state and not force_slow_decel and not carrot.lane_change_active
+      and sm['carControl'].longActive and not self.fcw and not self.mpc.solution_status and not carrot.soft_hold_active
+      and not sm['radarState'].leadTwo.status and not sm['radarState'].leadCutInRisk.status
+      and len(sm['radarState'].leadsCutIn) == 0 and cutin_predecel_limit is None and accel_limits_turns[1] > 0.
+      and carrot.stop_dist >= 1000. and carrot.v_cruise > 0. and carrot.xState.name == 'lead'
+      and not carrot.carrot_stay_stop and carrot.user_stop_distance < 0
+      and sm.all_checks(service_list=['carControl', 'carState', 'radarState', 'modelV2', 'controlsState', 'selfdriveState'])
+      and abs(sm.logMonoTime['radarState'] - sm.logMonoTime['carState']) <= 150_000_000
+    )
+    rolling_relief = self.queue_follow.update(
+      sm['carState'], sm['radarState'].leadOne, sm.logMonoTime['radarState'] * 1e-9, carrot.stop_distance,
+      enabled=queue_enabled, stopping=self.output_should_stop,
+    ) if queue_enabled else 0.0
+    if not queue_enabled:
+      self.queue_follow.reset()
     self.mpc.update(
       carrot, reset_state, sm['radarState'], v_cruise, x, v, a, j,
       personality=sm['selfdriveState'].personality,
@@ -215,6 +235,7 @@ class LongitudinalPlanner:
       jerk_factor=carrot.jerk_factor,
       a_change_cost_starting=carrot.aChangeCostStarting,
       lead_accel_response_enabled=lead_accel_response_enabled,
+      rolling_relief=rolling_relief,
       lead_gap_enabled=(
         not reset_state and not sm['carState'].gasPressed
         and not force_slow_decel and not carrot.lane_change_active
