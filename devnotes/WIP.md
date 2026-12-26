@@ -1,5 +1,19 @@
 # WIP
 
+## 364cha (carrot-ms `630ba54d`의 A·C·D 이식, carrot-ryu `653759f` -> `cffeb6a`) (Claude, Claude Sonnet 5.6)
+
+**요청.** carrot-ms 새 커밋 점검 뒤 사용자 "A,c,d이식. 나머지 제외. Termux". 전체 SHA `cffeb6a5b2ca4e5f6047728a3c1fbe7d66c6fc91`.
+
+**A.** `longcontrol.py`: 액셀을 뗀 뒤 1초간, 0.3~3.0 m/s에서 8 m 안의 레이더 앞차에 접근 중(vRel < -0.2)이면 PID의 양의 가속을 0으로. brand hyundai 조건.
+
+**C.** 신규 `queue_follow.py`, `longitudinal_planner.py`, `long_mpc.py`: 차간 1단계(aggressive) + 추종응답성 5에서 같은 앞차를 따라 서행할 때 추종 목표를 최대 0.5 m 줄인다. 원본 조건 중 carrot-ryu에 없는 `signal_observation_color`, `prepare_control_active`, `start_decision`, `tesla_traffic_decision`은 뺐다.
+
+**D.** `driving_mode.py`: 안전 모드의 추종응답성 상한 3 제거(에코 2는 유지). 설정 문구와 사용자 문서(ko/en)를 맞췄다.
+
+**제외.** B(`lead_entry.py`, `controlsd.py`, `cruise.py` 자동 복귀, PID 인계)와 CHANGELOG, `catalog.json`, `CruiseOnDist` 설명.
+
+**검증(샌드박스).** controls·driving_mode·t_follow 테스트 1133 통과, 3 실패(`test_latcontrol` saturation)와 수집 오류 6건(컴파일 산출물 없음)은 변경 전과 같다. 설정 서버 테스트 통과. `tools/docs` 실패 2건(`parameters missing from menu: NNFF`)은 변경 전에도 있다. 플래너 게이트 블록은 모의 입력으로 실행(0.5 m, 신호 정지에서 0). 실제 MPC 솔버, 기기, 실차 검증: 미실시.
+
 ## 363cha (NNFF 설정 항목에 재부팅 필요 표기, carrot-ryu `0e7b2fb` -> `653759f`) (Claude, Claude Sonnet 5.6)
 
 **요청.** CarrotWeb NNFF 메뉴에 재부팅 필요 표기.
