@@ -1,5 +1,15 @@
 # WIP
 
+## 365cha (NNFF 토글을 CarrotWeb 분류 메뉴에 배치, carrot-ryu `cffeb6a` -> `22ded24`) (Claude, Claude Sonnet 5.6)
+
+**요청.** 사용자 "Nnff메뉴는 어디에" -> "만들어".
+
+**원인.** 362cha가 `params`에 `NNFF`를 넣었지만 최상위 `menu`에는 넣지 않아 분류 메뉴에 나오지 않았다.
+
+**변경.** `carrot_settings.json`의 `menu` 주행 제어 > 차량 조향 > 조향감(`STEER_FEEL`)에서 `LatSmoothSec` 다음에 `NNFF` 추가. 문서 생성 테스트의 설정 개수 기대값 187 -> 189(`test_ci_check.py`, `test_generate.py`). 제어 코드와 설정값 변경 없음. 전체 SHA `22ded245c4922f6b81a13deb43104ea7f51d73c3`.
+
+**검증(샌드박스).** 설정 서버 테스트와 `tools/docs` 테스트 통과(362cha부터 있던 `parameters missing from menu: NNFF` 실패 해소). 기기 화면 확인: 미실시.
+
 ## 364cha (carrot-ms `630ba54d`의 A·C·D 이식, carrot-ryu `653759f` -> `cffeb6a`) (Claude, Claude Sonnet 5.6)
 
 **요청.** carrot-ms 새 커밋 점검 뒤 사용자 "A,c,d이식. 나머지 제외. Termux". 전체 SHA `cffeb6a5b2ca4e5f6047728a3c1fbe7d66c6fc91`.
