@@ -134,6 +134,7 @@
                 "SteerActuatorDelay",
                 "CenterToFrontRatio",
                 "LatSmoothSec",
+                "NNFF",
                 "LatSuspendAngleDeg",
                 "CustomSR",
                 "SteerRatioRate"
