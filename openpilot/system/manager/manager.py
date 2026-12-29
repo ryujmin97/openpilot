@@ -15,7 +15,8 @@ from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.repo_update import release_boot_lock
 from openpilot.common.text_window import TextWindow
-from openpilot.system.hardware import HARDWARE
+from openpilot.system.hardware import AGNOS, HARDWARE
+from openpilot.system.loggerd.boot_cleanup import clear_recording_locks
 from openpilot.system.manager.camera_config import configure_wide_camera
 from openpilot.system.manager.helpers import unblock_stdout, write_onroad_params, save_bootlog
 from openpilot.system.manager.process import ensure_running
@@ -251,6 +252,14 @@ def main() -> None:
     from openpilot.carrot.model_selector.boot_compile import run as _ms_boot_compile
     _ms_boot_compile()
     write_supported_cars_files()
+    # Hold the startup lock until cleanup finishes, before deleter or loggerd can start.
+    if AGNOS and os.getenv("PREPAREONLY") is None:
+      try:
+        cleared = clear_recording_locks(Paths.log_root(), Paths.shm_path())
+        if cleared:
+          cloudlog.info(f"Cleared {cleared} stale recording locks")
+      except OSError:
+        cloudlog.exception("Could not clear stale recording locks")
   finally:
     release_boot_lock()
 

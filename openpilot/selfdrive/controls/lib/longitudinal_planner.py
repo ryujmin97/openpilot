@@ -246,6 +246,13 @@ class LongitudinalPlanner:
       ),
       lead_track_frames=lead_track_frames,
       measured_a_ego=sm['carState'].aEgo,
+      moving_lead_enabled=(
+        self.CP.openpilotLongitudinalControl and sm['carControl'].longActive
+        and not reset_state and not force_slow_decel and not self.output_should_stop
+        and not sm['carState'].gasPressed and not sm['carState'].brakePressed
+        and sm.all_checks(['carControl', 'carState', 'radarState'])
+        and abs(sm.logMonoTime['radarState'] - sm.logMonoTime['carState']) <= 150_000_000
+      ),
     )
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
