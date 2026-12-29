@@ -12,6 +12,8 @@ ROUTE_STEP_M = 10.0
 # 358차: 고속도로·램프에서 앞뒤 점 간격이 모두 이 값 이상인 꼭짓점은 route 감속에서 뺀다(비전에 맡김).
 ROUTE_SPARSE_GAP_M = 200.0
 ROUTE_SPARSE_MASK_M = 100.0
+# 369차: 시내에서는 성긴 꼭짓점 가운데 이 각도 미만으로 꺾인 것만 뺀다(그 이상은 실제 회전일 수 있음).
+ROUTE_GENTLE_SPARSE_RAD = math.radians(45)
 # 359차: 분기점 뒤 램프 곡률로 진입속도를 계산할 때의 범위와 신뢰 조건.
 RAMP_CURVE_WINDOW_M = 300.0
 RAMP_CURVE_MIN_KPH = 60.0
@@ -118,7 +120,9 @@ class RouteGeometry:
     headings = np.unwrap(np.arctan2(segments[valid, 1], segments[valid, 0]))
     self.turn_at = self.distance[valid[1:]]
     kept = lengths[valid]
-    self.sparse_at = self.turn_at[(kept[:-1] >= ROUTE_SPARSE_GAP_M) & (kept[1:] >= ROUTE_SPARSE_GAP_M)]
+    sparse = (kept[:-1] >= ROUTE_SPARSE_GAP_M) & (kept[1:] >= ROUTE_SPARSE_GAP_M)
+    self.sparse_at = self.turn_at[sparse]
+    self.gentle_sparse_at = self.turn_at[sparse & (np.abs(np.diff(headings)) < ROUTE_GENTLE_SPARSE_RAD)]
     self.turn_sum = np.r_[0., np.cumsum(np.abs(np.diff(headings)))]
 
   def position(self, index: int, point) -> float:
@@ -126,7 +130,8 @@ class RouteGeometry:
     at = self.distance[index] + np.linalg.norm(xy - self.xy[index])
     return float(min(max(at, self.distance[index]), self.distance[index + 1]))
 
-  def speeds(self, at: float, horizon: float, road_limit: float, skip_sparse: bool = False):
+  def speeds(self, at: float, horizon: float, road_limit: float, skip_sparse: bool = False,
+             skip_gentle_sparse: bool = False):
     count = int(min(horizon, self.distance[-1] - at) // ROUTE_STEP_M) + 1
     offsets = np.arange(count, dtype=float) * ROUTE_STEP_M
     sample_at = at + offsets
@@ -168,8 +173,9 @@ class RouteGeometry:
     begin = np.searchsorted(self.turn_at, positions - 1e-4)
     end = np.searchsorted(self.turn_at, positions + 80., side='right')
     curvature = np.where(self.turn_sum[end] - self.turn_sum[begin] > 1e-5, curvature, 0.)
-    if skip_sparse and len(self.sparse_at):
-      near = np.any(np.abs(positions[:, None] - self.sparse_at[None, :]) <= ROUTE_SPARSE_MASK_M, axis=1)
+    skipped_at = self.sparse_at if skip_sparse else (self.gentle_sparse_at if skip_gentle_sparse else ())
+    if len(skipped_at):
+      near = np.any(np.abs(positions[:, None] - skipped_at[None, :]) <= ROUTE_SPARSE_MASK_M, axis=1)
       curvature = np.where(near, 0., curvature)
     speeds = np.interp(curvature, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS)
     speeds = np.where(curvature < .02, np.maximum(speeds, road_limit), speeds)

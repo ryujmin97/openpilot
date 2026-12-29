@@ -727,7 +727,9 @@ class CarrotMan:
       self.carrot_serv.ramp_curve_speed = ramp_entry_curve_speed(
         geometry, at + x_dist, max(.01, self.carrot_serv.mapTurnSpeedFactor), deceleration)
     # 358차: 고속도로·램프에서는 성긴 꼭짓점을 급커브로 보지 않는다.
-    _, _, raw = geometry.speeds(at, horizon, 0., skip_sparse=getattr(self.carrot_serv, 'highway_context', False))
+    # 369차: 시내에서도 45도 미만으로 꺾인 성긴 꼭짓점은 뺀다(완만한 커브는 비전 감속에 맡긴다).
+    _, _, raw = geometry.speeds(at, horizon, 0., skip_sparse=getattr(self.carrot_serv, 'highway_context', False),
+                                skip_gentle_sparse=True)
     floor_curvature = (ROUTE_ROAD_LIMIT_FLOOR_CURVATURE if getattr(self.carrot_serv, 'highway_context', False)
                        else ROUTE_CITY_FLOOR_CURVATURE)
     speeds = route_speeds_with_road_limit(raw, self.carrot_serv.nRoadLimitSpeed, floor_curvature)

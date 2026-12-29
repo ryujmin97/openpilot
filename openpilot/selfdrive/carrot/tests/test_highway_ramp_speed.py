@@ -62,6 +62,28 @@ def test_sparse_vertex_is_ignored_only_when_requested():
   assert geometry.speeds(100, 500, 0., skip_sparse=True)[2].min() > 150
 
 
+def bend_route(deg, before=600, after=500):
+  a = np.radians(deg)
+  return RouteGeometry(polyline([(0, 0), (before, 0), (before + after * np.cos(a), after * np.sin(a))]))
+
+
+def test_city_skips_only_gentle_sparse_vertex():
+  # 로그 00000571: 668 m / 512 m 선분 사이 36도 꺾임이 route 48 km/h를 만들었다.
+  gentle = bend_route(36, 668, 512)
+  assert gentle.speeds(500, 500, 0.)[2].min() < 60
+  assert gentle.speeds(500, 500, 0., skip_gentle_sparse=True)[2].min() > 150
+  for at in range(500, 700, 5):
+    assert gentle.speeds(at, 500, 0., skip_gentle_sparse=True)[2].min() > 150
+  turn = bend_route(90)
+  assert np.array_equal(turn.speeds(400, 500, 0., skip_gentle_sparse=True)[2], turn.speeds(400, 500, 0.)[2])
+  assert turn.speeds(400, 500, 0., skip_gentle_sparse=True)[2].min() < 60
+
+
+def test_city_keeps_bend_with_short_neighbour_segment():
+  geometry = bend_route(36, 600, 150)
+  assert np.array_equal(geometry.speeds(400, 300, 0., skip_gentle_sparse=True)[2], geometry.speeds(400, 300, 0.)[2])
+
+
 def test_dense_curve_still_slows():
   angles = np.linspace(0, np.pi / 2, 10)
   curve = [(300 + 100 * np.sin(a), 100 * (1 - np.cos(a))) for a in angles]
