@@ -1,5 +1,35 @@
 # PARAMS REGISTRY
 
+## 현재 설정 스냅샷 (366차, 2026-12-29)
+
+- 파일: devnotes/params_snapshots/2026-12-29_params_backup.json (CarSelected3 = Hyundai Genesis 2015-16)
+- 아래 09-12 베이스라인보다 이 스냅샷이 최신이다.
+
+직전 스냅샷(2026-09-12) 대비 변경 (누적 카운터 제외):
+
+| 키 | 09-12 | 12-29 |
+|---|---|---|
+| NNFF | 0 | 1 |
+| LateralTorqueAccelFactor | 2500 | 2450 |
+| LeadAccelResponse | 0 | 4 |
+| StopDistanceCarrot | 700 | 600 |
+| CruiseMaxVals0 | 130 | 140 |
+| CruiseMaxVals1 | 125 | 130 |
+| CruiseMaxVals3 | 60 | 70 |
+| CruiseMaxVals4 | 50 | 60 |
+| CruiseMaxVals5 | 45 | 55 |
+| LaneChangeDelay | 0 | 1 |
+| DynamicTFollowLC | 100 | 80 |
+| MapTurnSpeedFactor | 100 | 120 |
+| AutoCurveSpeedFactor | 80 | 95 |
+| AutoCurveSpeedLowerLimit | 20 | 40 |
+| AutoNaviSpeedDecelRate | 60 | 50 |
+| ShowPlotMode | 1 | 0 |
+
+- 새 키: SpeedTFFactor 10, LeadAccelResponseTF1~TF4 -1, CruiseGapLevels 4, JerkCostEgo 14, CenterToFrontRatio 0, CruiseCoastingPercent 0, ShowPathEnd 1, AutoNaviRampSpeed 60, AutoNaviRearCameraHoldDistance 100
+- 없어진 키: EnableSpeedTF, StoppingAccel
+- 주요 유지 값: AlwaysLateral 1, EnableRadarTracks 0, TurnSpeedControlMode 2, VEgoStopping 5, LongitudinalPersonality 3, ClusterHud 0, UseLaneLineSpeed 0
+
 ## NNFF 토글 (362cha)
 - `NNFF` (PERSISTENT, INT, 기본 0). CarrotWeb 조향튜닝 설정. 다음 시동 때 적용. `NNFFLite`는 메뉴에 없음.
 

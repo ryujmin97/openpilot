@@ -1,5 +1,15 @@
 # WIP
 
+## 366차 (Claude, 최신 설정 기록) — 2026-12-29 params_backup 스냅샷
+
+- 사용자 요청: "최신설정 기록해둬" (업로드한 params_backup.json). 코드 변경 없음.
+- 스냅샷: `devnotes/params_snapshots/2026-12-29_params_backup.json` (원본 그대로, 키 211개). 파일 안에 저장 시각이 없어 날짜는 업로드일이다.
+- 직전 스냅샷(2026-09-12)과의 차이는 PARAMS_REGISTRY.md 366차 표에 적었다. 값 변경 19개 중 UptimeOnroad, UptimeOffroad, RouteCount는 누적 카운터다.
+- 새로 생긴 키 12개, 없어진 키 2개(EnableSpeedTF, StoppingAccel).
+- 이전 회차 기록과 다른 값: JerkCostEgo 14(270~272cha 기록 12), LeadAccelResponse 4(311cha 때 0), StopDistanceCarrot 600(311cha initData 700).
+- MapTurnSpeedFactor 120: 346cha의 기본 배율 1.20 기준으로 route 배율은 1.44로 계산된다(계산값, 기기 동작 미확인).
+- 검증: 파일 내용 비교만. 기기 설치 커밋 미확인, 실차 검증: 미실시.
+
 ## 365cha (NNFF 토글을 CarrotWeb 분류 메뉴에 배치, carrot-ryu `cffeb6a` -> `22ded24`) (Claude, Claude Sonnet 5.6)
 
 **요청.** 사용자 "Nnff메뉴는 어디에" -> "만들어".
