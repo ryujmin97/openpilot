@@ -97,6 +97,18 @@ RADAR_VISION_FALLBACK_RELEASE_MAX_ABS_DPATH_M = 1.5
 RADAR_VISION_FALLBACK_RELEASE_HOLD_FRAMES = 3
 RADAR_MATCH_MAX_FARTHER_THAN_VISION_M = 8.0
 MOVING_FRONT_RANGE_SOURCES = frozenset(("frontRadar", "scc"))
+# SCC-only cars (e.g. Genesis DH) get no radar object until about 70 m, while the
+# vision speed of a slower highway lead reads 10-17 km/h too fast. While vision
+# already sees the gap closing, publish the lead up to two vStd slower.
+VISION_CLOSING_BIAS_MIN_VEGO_MPS = 80.0 / 3.6
+VISION_CLOSING_BIAS_MIN_PROBABILITY = 0.60
+VISION_CLOSING_BIAS_MAX_DREL_M = 110.0
+VISION_CLOSING_BIAS_START_MPS = 0.5  # closing speed where the correction starts
+VISION_CLOSING_BIAS_FULL_MPS = 2.0
+VISION_CLOSING_BIAS_STD_GAIN = 2.0
+VISION_CLOSING_BIAS_MAX_MPS = 4.5
+VISION_CLOSING_BIAS_RISE_TAU_S = 0.4
+VISION_CLOSING_BIAS_FALL_TAU_S = 1.0
 # The SCC track is the only moving lead on radar-unavailable-front cars (e.g.
 # Genesis DH). Vision range at 50-70 m is noisy (xStd 4-12 m) and sits
 # 8-11 m nearer than the continuously tracked SCC lead on single frames, which
@@ -513,6 +525,55 @@ class DPathRadarController:
     self._stationary_range_anchor_time_s: float | None = None
     self._vision_central_gate_active = False
     self._vision_central_gate_release_frames = 0
+    self._vision_closing_bias_mps = 0.0
+    self._vision_closing_bias_time_s: float | None = None
+
+  def _reset_vision_closing_bias(self) -> None:
+    self._vision_closing_bias_mps = 0.0
+    self._vision_closing_bias_time_s = None
+
+  def _apply_vision_closing_bias(
+    self,
+    lead: dict[str, Any],
+    vision: Any,
+    v_ego: float,
+    time_s: float,
+  ) -> None:
+    """Slow a closing vision-only lead on SCC-only highway driving."""
+    if self.enable_radar_tracks > 0:
+      return
+    previous_s = self._vision_closing_bias_time_s
+    dt = 0.05 if previous_s is None else time_s - previous_s
+    if not 0.0 <= dt <= 0.5:
+      self._vision_closing_bias_mps = 0.0
+      dt = 0.05
+    self._vision_closing_bias_time_s = time_s
+
+    target = 0.0
+    if (
+      v_ego >= VISION_CLOSING_BIAS_MIN_VEGO_MPS
+      and vision.probability >= VISION_CLOSING_BIAS_MIN_PROBABILITY
+      and lead["dRel"] <= VISION_CLOSING_BIAS_MAX_DREL_M
+      and math.isfinite(vision.v_std)
+      and math.isfinite(lead["vRel"])
+    ):
+      weight = (-lead["vRel"] - VISION_CLOSING_BIAS_START_MPS) / (
+        VISION_CLOSING_BIAS_FULL_MPS - VISION_CLOSING_BIAS_START_MPS
+      )
+      target = min(1.0, max(0.0, weight)) * min(
+        VISION_CLOSING_BIAS_MAX_MPS,
+        VISION_CLOSING_BIAS_STD_GAIN * max(0.0, vision.v_std),
+      )
+    tau = (
+      VISION_CLOSING_BIAS_RISE_TAU_S
+      if target > self._vision_closing_bias_mps
+      else VISION_CLOSING_BIAS_FALL_TAU_S
+    )
+    self._vision_closing_bias_mps += (target - self._vision_closing_bias_mps) * min(1.0, dt / tau)
+
+    bias = min(self._vision_closing_bias_mps, max(0.0, lead["vLead"]))
+    for key in ("vRel", "vLead", "vLeadK"):
+      lead[key] -= bias
 
   def _reset_vision_central_gate(self) -> None:
     self._vision_central_gate_active = False
@@ -894,6 +955,7 @@ class DPathRadarController:
       self._moving_range_last_time_s = None
       self._reset_stationary_range_history()
       self._reset_vision_central_gate()
+      self._reset_vision_closing_bias()
       return DPathRadarOutput(
         None, None, None, None, (), (), (), (), (), (), None,
       )
@@ -985,6 +1047,9 @@ class DPathRadarController:
           v_ego,
           model_v_ego=_model_ego_speed(model, v_ego),
         )
+        self._apply_vision_closing_bias(lead_one, vision, v_ego, time_s)
+    if lead_one is None or lead_one.get("radar"):
+      self._reset_vision_closing_bias()
     cutout_point = primary_match.point if primary_match is not None and self.enable_radar_tracks > 0 else None
     paired_corners = tuple(
       point for point in points
