@@ -1,5 +1,8 @@
 # Toolkit CHANGELOG
 
+## 2026-12-29 (371차)
+- `closed_loop_real_mpc/` 신규: 실제 radar 컨트롤러·플래너·acados MPC 폐루프 재생.
+
 ## 2026-12-16 (339차)
 - `desire_replay/replay_desire.py` 신규. route 00000541 세그먼트 11에서 수정 전 1,197/1,200, 수정 후 1,190/1,200(차단한 구간이 로그와 달라짐) 확인.
 

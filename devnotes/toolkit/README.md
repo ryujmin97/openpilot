@@ -2,6 +2,10 @@
 
 재사용 가능한 분석/검증 스크립트 목록
 
+## closed_loop_real_mpc/ -- 실제 플래너 폐루프 재생 (371차)
+
+`sim.py <보정 0|1> <폐루프 0|1> <t_start> <t_end>`, `r.py`(로그 로더, 안의 경로를 수정해 사용). PC에서 `pip install comma-deps-acados==0.2.2.post103 cython pyserial pyzmq`, 저장소 사본에서 long_mpc.py 생성 후 gcc·cython 빌드, params_pyx·swaglog·msgq ipc_pyx는 스텁이 필요하다. SCC 첫 검출 68.7 m 상수는 로그에 맞게 바꾼다. 실차 검증 아님.
+
 ## desire_replay/ -- DesireHelper 로그 재생 (339차)
 
 `replay_desire.py <rlog.zst> <schema_dir> <repo_dir> [t_from t_to]`: 실제 `desire_helper.py`를 로그 입력으로 open-loop 재생해 `modelV2.meta.desire`와 비교한다. `repo_dir`만 바꾸면 수정 전/후를 비교한다. 의존: pycapnp, zstandard, numpy. 모델 출력은 로그 값이라 desire 변화 뒤 거동은 재현하지 않는다. 실차 검증 아님.
