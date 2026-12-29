@@ -20,9 +20,14 @@ def make_serv(**overrides):
 
 
 def test_ramp_speed_brakes_toward_entry_speed():
-  assert make_serv(xDistToTurn=600)._ramp_entry_speed() > 100
-  assert make_serv(xDistToTurn=250)._ramp_entry_speed() == pytest.approx(80, abs=2)
-  assert make_serv(xDistToTurn=20)._ramp_entry_speed() == 60
+  # 372차: 설정값 60은 하한 80으로 올려 쓴다.
+  assert make_serv(xDistToTurn=600)._ramp_entry_speed() > 110
+  assert make_serv(xDistToTurn=250)._ramp_entry_speed() == pytest.approx(96, abs=2)
+  assert make_serv(xDistToTurn=20)._ramp_entry_speed() == 80
+
+
+def test_ramp_setting_above_floor_is_kept():
+  assert make_serv(xDistToTurn=20, autoNaviRampSpeed=85)._ramp_entry_speed() == 85
 
 
 @pytest.mark.parametrize("overrides", (dict(autoNaviRampSpeed=0), dict(xTurnInfo=2), dict(xDistToTurn=-1),
@@ -35,7 +40,7 @@ def test_ramp_speed_stays_when_limit_drops_near_exit():
   serv = make_serv()
   serv._ramp_entry_speed()
   serv.nRoadLimitSpeed = 40
-  assert serv._ramp_entry_speed() < 100
+  assert serv._ramp_entry_speed() < 110
   serv.xDistToTurn = -5
   assert serv._ramp_entry_speed() == 250
 
@@ -99,8 +104,8 @@ def arc_route(radius, step_deg=6):
 
 def test_curve_speed_follows_radius_and_is_clamped():
   tight, wide = arc_route(80), arc_route(200)
-  assert ramp_entry_curve_speed(tight, 500, 1.0, 1.2) == 60
-  assert 65 < ramp_entry_curve_speed(wide, 500, 1.0, 1.2) < 80
+  assert ramp_entry_curve_speed(tight, 500, 1.0, 1.2) == 80
+  assert ramp_entry_curve_speed(wide, 500, 1.0, 1.2) == 80
   straight = RouteGeometry(polyline([(0, 0), (500, 0), (1000, 0)]))
   assert ramp_entry_curve_speed(straight, 500, 1.0, 1.2) == 90
 
@@ -119,6 +124,13 @@ def test_gentle_sparse_vertex_does_not_block_curve_speed():
 
 def test_sharp_sparse_vertex_still_blocks_curve_speed():
   assert ramp_entry_curve_speed(bend_route(50, 585, 757), 516, 1.44, 0.5) is None
+
+
+def test_mid_sparse_vertex_does_not_block_curve_speed():
+  # 로그 00000574: 141 m 선분 사이 31.5도 꺾임 때문에 설정값 60을 썼다.
+  a = np.radians(31.5)
+  xy = [(0, 0), (640, 0)] + [(640 + d * np.cos(a), d * np.sin(a)) for d in (141, 282, 423)]
+  assert ramp_entry_curve_speed(RouteGeometry(polyline(xy)), 500, 1.44, 0.5) >= 80
 
 
 def test_computed_speed_replaces_setting_until_guidance_changes():
@@ -140,4 +152,4 @@ def test_city_floor_is_lower_than_highway_floor():
 def test_ramp_target_keeps_route_response_lead():
   # 분기점 목표속도는 route 미리보기와 같은 여유를 둔다(단순 제동거리식보다 낮다).
   target = ramp_entry_curve_speed(arc_route(80), 350, 1.0, 1.2)
-  assert 60 <= target < 90
+  assert target == 80

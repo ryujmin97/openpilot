@@ -16,9 +16,9 @@ ROUTE_SPARSE_MASK_M = 100.0
 ROUTE_GENTLE_SPARSE_RAD = math.radians(45)
 # 359차: 분기점 뒤 램프 곡률로 진입속도를 계산할 때의 범위와 신뢰 조건.
 RAMP_CURVE_WINDOW_M = 300.0
-RAMP_CURVE_MIN_KPH = 60.0
+RAMP_CURVE_MIN_KPH = 80.0  # 372차: 설정값을 쓰는 경우에도 이 아래로 낮추지 않는다
 RAMP_CURVE_MAX_KPH = 90.0
-RAMP_BEND_RAD = math.radians(20)   # 이 이상 꺾인 점의 앞뒤 선분이
+RAMP_BEND_RAD = math.radians(45)   # 이 이상 꺾인 점의 앞뒤 선분이
 RAMP_BEND_GAP_M = 60.0             # 이보다 길면 성긴 코너로 보고 계산하지 않는다
 V_CURVE_LOOKUP_BP = [0., 1./800., 1./670., 1./560., 1./440., 1./360., 1./265., 1./190., 1./135., 1./85., 1./55., 1./30., 1./25.]
 V_CRUVE_LOOKUP_VALS = [300, 150, 120, 110, 100, 90, 80, 70, 60, 50, 40, 15, 5]
@@ -183,7 +183,7 @@ class RouteGeometry:
 
 
 def ramp_entry_curve_speed(geometry, junction_at: float, factor: float, deceleration: float):
-  """분기점 뒤 300 m의 곡률로 분기점 목표속도(60~90)를 구한다. 경로를 믿을 수 없으면 None."""
+  """분기점 뒤 300 m의 곡률로 분기점 목표속도(80~90)를 구한다. 경로를 믿을 수 없으면 None."""
   end_at = junction_at + RAMP_CURVE_WINDOW_M
   if junction_at < 0. or end_at > geometry.distance[-1]:
     return None
@@ -192,9 +192,7 @@ def ramp_entry_curve_speed(geometry, junction_at: float, factor: float, decelera
   bends = np.diff(geometry.turn_sum)
   longest = np.maximum(lengths_kept[:-1], lengths_kept[1:])
   inside = (geometry.turn_at >= junction_at - 40.) & (geometry.turn_at <= end_at)
-  # 370차: 45도 미만 성긴 꼭짓점(369차와 같은 기준)은 계산 포기 사유에서 뺀다.
-  gentle = np.isin(geometry.turn_at, geometry.gentle_sparse_at)
-  if np.any(inside & ~gentle & (bends >= RAMP_BEND_RAD) & (longest >= RAMP_BEND_GAP_M)):
+  if np.any(inside & (bends >= RAMP_BEND_RAD) & (longest >= RAMP_BEND_GAP_M)):
     return None
   _, offsets, speeds = geometry.speeds(junction_at, RAMP_CURVE_WINDOW_M, 0.)
   a = max(.1, deceleration) if math.isfinite(deceleration) else 1.5

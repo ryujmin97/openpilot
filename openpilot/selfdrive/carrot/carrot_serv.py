@@ -13,6 +13,7 @@ from openpilot.system.timezone_helper import apply_timezone
 from openpilot.system.zone_file import LOCALTIME_PATH
 from openpilot.common.constants import CV
 from openpilot.selfdrive.carrot.carrot_navi_control import CarrotNaviControl, parse_carrot_navi_control
+from openpilot.selfdrive.carrot.route_speed import RAMP_CURVE_MIN_KPH
 
 nav_type_mapping = {
   12: ("turn", "left", 1),
@@ -420,7 +421,7 @@ class CarrotServ:
       self.ramp_latched = True
     if not (highway or self.ramp_latched):
       return 250
-    target = self.ramp_curve_speed if self.ramp_curve_speed is not None else self.autoNaviRampSpeed
+    target = self.ramp_curve_speed if self.ramp_curve_speed is not None else max(self.autoNaviRampSpeed, RAMP_CURVE_MIN_KPH)
     return self.calculate_current_speed(self.xDistToTurn, target, RAMP_SAFE_SEC, self.autoNaviSpeedDecelRate)
 
   def calculate_current_speed(self, left_dist, safe_speed_kph, safe_time, safe_decel_rate):
