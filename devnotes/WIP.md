@@ -1,5 +1,16 @@
 # WIP
 
+## 368차 (Claude, carrot-ms 3건 이식) — 앞차 접근 MPC 제동 여유, 녹화 잠금파일 정리, 네비 연결 판정
+
+- 사용자 요청: "최신커밋분석" 뒤 후보 1·2·3 "모두", Termux.
+- 코드: carrot-ryu `22ded24` -> `6ca2a74` (전체 SHA `6ca2a74ca35e5fc4c225402cd635ff8dd038a660`), 파일 8개.
+- `ca6ac983`: 움직이는 lead0(레이더)에 접근 중일 때 MPC 위험 계수를 0.80에서 최대 0.90으로(접근속도 0.1~0.8 m/s에서 점진 적용). carrot-ryu에 없는 Tesla 조건(`tesla_stop_active`)은 뺐고, `all_checks` 는 기존 테스트의 가짜 객체에 맞춰 위치 인자로 호출한다.
+- `87ff0c9d`: 부팅 때 남은 loggerd 녹화 잠금파일 5종을 한 번 지운다(`boot_cleanup.py` 신규, `manager.py`). CI 워크플로·CHANGELOG는 제외.
+- `b60aabfb`: 첫 데이터를 받아야 네비 "연결됨", 15초 동안 없으면 재연결 요청. carrot-ryu에는 control owner 구조가 없어 그 부분 없이 수동 반영.
+- 검증(PC 샌드박스): controls·carrot 테스트와 잠금파일 테스트 전후 비교에서 실패 14건·오류 37건 목록 동일, 통과 2029 -> 2053. 네이티브 MPC 솔버 실행, 기기 확인, 실차 검증: 미실시.
+- 다음 확인: 저속 앞차에 접근할 때 감속 시점이 빨라졌는지(과한 제동 여부), 당근네비 연결·재연결, 부팅 정상 여부.
+- 365차의 `lead_margin.py` 후보는 `ca6ac983` 주행 확인 뒤 결정(Claude 제안).
+
 ## 367차 (Claude, 최신 설정 재기록) — 2026-12-29 두 번째 params_backup
 
 - 사용자 요청: 새 params_backup.json을 올리고 "다시 기록해". 코드 변경 없음.

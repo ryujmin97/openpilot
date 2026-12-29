@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-29 (368차) -- carrot-ms `0573599..7b40134` 56건 점검, 3건 이식(carrot-ryu `6ca2a74`), 체크포인트 `6ae1dfbb` 유지
+
+- 반영(사용자 확정): `ca6ac983`, `87ff0c9d`, `b60aabfb`. 상세는 WIP.md 368차.
+- 제외 제안(사용자는 1·2·3만 지정): `23e9ea94`(레이더 트랙 꺼짐), `d034a5de`(코너 레이더), `11a393d4`·`931f4a1c`(카메라 SCC 계기판 표시), CarrotAssist·Modern UI·USB HUD·Tesla·Casper EV·Jetson/Parallax/Jetlink·Carrot Web·조향 연구 제거·모델셀렉터 미러. 상당수는 제목과 파일 목록으로 판단.
+- 다음 점검은 `7b40134` 이후를 본다(`git cat-file -t`로 존재 확인).
+- 실차 검증: 미실시.
+
 ## 2026-12-28 (365차) -- carrot-ms `04b290c..0573599` 26건 점검, 이식 없음, 체크포인트 `6ae1dfbb` 유지
 
 - 검토 후보: 앞차 접근 감속 보정(`lead_margin.py`; `03632c2` 일부, `9d1efc6`, `1905f4f`). 364cha 주행 확인 뒤 결정(사용자 결정 대기).
