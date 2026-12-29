@@ -1,5 +1,21 @@
 # PARAMS REGISTRY
 
+## 현재 설정 스냅샷 (367차, 2026-12-29 두 번째)
+
+- 파일: devnotes/params_snapshots/2026-12-29_params_backup-2.json
+- 아래 366차 스냅샷보다 최신이다.
+
+| 키 | 366차 | 367차 |
+|---|---|---|
+| CruiseMaxVals0 | 140 | 160 |
+| CruiseMaxVals1 | 130 | 140 |
+| CruiseMaxVals2 | 80 | 120 |
+| CruiseMaxVals3 | 70 | 80 |
+| CruiseMaxVals4 | 60 | 70 |
+| CruiseMaxVals5 | 55 | 60 |
+| CruiseMaxVals6 | 40 | 50 |
+| NNFF | 1 | 0 |
+
 ## 현재 설정 스냅샷 (366차, 2026-12-29)
 
 - 파일: devnotes/params_snapshots/2026-12-29_params_backup.json (CarSelected3 = Hyundai Genesis 2015-16)

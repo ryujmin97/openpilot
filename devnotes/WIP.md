@@ -1,5 +1,13 @@
 # WIP
 
+## 367차 (Claude, 최신 설정 재기록) — 2026-12-29 두 번째 params_backup
+
+- 사용자 요청: 새 params_backup.json을 올리고 "다시 기록해". 코드 변경 없음.
+- 스냅샷: `devnotes/params_snapshots/2026-12-29_params_backup-2.json` (원본 그대로, 키 211개).
+- 366차 스냅샷 대비 설정 변경 8개(CruiseMaxVals0~6 상향, NNFF 1 -> 0)는 PARAMS_REGISTRY.md 367차 표에 적었다. 그 밖의 차이는 누적 카운터(RouteCount, UptimeOnroad, UptimeOffroad)뿐이다.
+- 366차 반영 커밋 cf3177d를 GitHub에서 확인했다.
+- 검증: 파일 내용 비교만. 실차 검증: 미실시.
+
 ## 366차 (Claude, 최신 설정 기록) — 2026-12-29 params_backup 스냅샷
 
 - 사용자 요청: "최신설정 기록해둬" (업로드한 params_backup.json). 코드 변경 없음.
