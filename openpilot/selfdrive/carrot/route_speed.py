@@ -192,7 +192,9 @@ def ramp_entry_curve_speed(geometry, junction_at: float, factor: float, decelera
   bends = np.diff(geometry.turn_sum)
   longest = np.maximum(lengths_kept[:-1], lengths_kept[1:])
   inside = (geometry.turn_at >= junction_at - 40.) & (geometry.turn_at <= end_at)
-  if np.any(inside & (bends >= RAMP_BEND_RAD) & (longest >= RAMP_BEND_GAP_M)):
+  # 370차: 45도 미만 성긴 꼭짓점(369차와 같은 기준)은 계산 포기 사유에서 뺀다.
+  gentle = np.isin(geometry.turn_at, geometry.gentle_sparse_at)
+  if np.any(inside & ~gentle & (bends >= RAMP_BEND_RAD) & (longest >= RAMP_BEND_GAP_M)):
     return None
   _, offsets, speeds = geometry.speeds(junction_at, RAMP_CURVE_WINDOW_M, 0.)
   a = max(.1, deceleration) if math.isfinite(deceleration) else 1.5

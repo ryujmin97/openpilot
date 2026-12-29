@@ -111,6 +111,16 @@ def test_curve_speed_unusable_route():
   assert ramp_entry_curve_speed(corner, 500, 1.0, 1.2) is None
 
 
+def test_gentle_sparse_vertex_does_not_block_curve_speed():
+  # 로그 00000572: 분기점 69 m 뒤 585 m / 757 m 선분 사이 23도 꺾임 때문에 설정값 60을 썼다.
+  geometry = bend_route(23, 585, 757)
+  assert ramp_entry_curve_speed(geometry, 516, 1.44, 0.5) >= 85
+
+
+def test_sharp_sparse_vertex_still_blocks_curve_speed():
+  assert ramp_entry_curve_speed(bend_route(50, 585, 757), 516, 1.44, 0.5) is None
+
+
 def test_computed_speed_replaces_setting_until_guidance_changes():
   serv = make_serv(xDistToTurn=20)
   serv._ramp_entry_speed()
