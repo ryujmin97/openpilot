@@ -84,6 +84,33 @@ class TestDesireHelperDriverIntent:
     assert self.helper.lane_change_state == log.LaneChangeState.off
 
 
+class TestDesireHelperHeldWheel:
+  def setup_method(self):
+    TestDesireHelperDriverIntent.setup_method(self)
+    self.helper.laneChangeNeedTorque = 1
+    self.carrot_man.atcType = ""
+
+  def update_wheel(self, pressed, lateral_active=True):
+    # the blinker goes on after engaging, so it is a fresh lane change request
+    car = make_car_state(left_blinker=lateral_active)
+    car.steeringPressed = pressed
+    car.steeringTorque = 1.0 if pressed else 0.0
+    self.helper.update(car, SimpleNamespace(), lateral_active, 0.1, self.carrot_man, SimpleNamespace())
+
+  def test_wheel_held_through_engage_does_not_confirm_lane_change(self):
+    self.update_wheel(True, lateral_active=False)
+    for _ in range(3):
+      self.update_wheel(True)
+    assert self.helper.lane_change_state == log.LaneChangeState.preLaneChange
+
+  def test_new_press_after_release_confirms_lane_change(self):
+    self.update_wheel(True, lateral_active=False)
+    self.update_wheel(True)
+    self.update_wheel(False)
+    self.update_wheel(True)
+    assert self.helper.lane_change_state == log.LaneChangeState.laneChangeStarting
+
+
 class TestDesireHelperTurnDone:
   def setup_method(self):
     self.helper = DesireHelper()

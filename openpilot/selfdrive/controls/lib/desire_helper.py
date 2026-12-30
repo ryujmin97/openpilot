@@ -21,6 +21,8 @@ class DesireHelper:
   def __init__(self):
     self.params = Params()
     self.frame = 0
+    self.prev_steering_pressed = False
+    self.steering_pressed = False
 
     # FSM core
     self.lane_change_state = LaneChangeState.off
@@ -236,6 +238,10 @@ class DesireHelper:
     self.frame += 1
     self._update_params_periodic()
 
+    # only count steering presses that start after engaging
+    self.steering_pressed = lateral_active and carstate.steeringPressed and (self.steering_pressed or not self.prev_steering_pressed)
+    self.prev_steering_pressed = carstate.steeringPressed
+
     # counts
     self.carrot_lane_change_count = max(0, self.carrot_lane_change_count - 1)
     self.lane_change_delay = max(0.0, self.lane_change_delay - DT_MDL)
@@ -406,7 +412,7 @@ class DesireHelper:
 
             # torque direction cond
             torque_cond = (carstate.steeringTorque > 0) if blinker_state == BLINKER_LEFT else (carstate.steeringTorque < 0)
-            torque_applied = carstate.steeringPressed and torque_cond
+            torque_applied = self.steering_pressed and torque_cond
 
             # BSD config
             ignore_bsd = (self.laneChangeBsd < 0)
