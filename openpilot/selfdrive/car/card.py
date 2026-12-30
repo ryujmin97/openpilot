@@ -83,6 +83,11 @@ class Car:
 
     self.can_rcv_cum_timeout_counter = 0
 
+    # Touch pycapnp's reader type check and reader-to-builder copy before
+    # the first controller call. Only scratch messages are used here.
+    _ = isinstance(log.RadarState.new_message().as_reader(), log.RadarState.Reader)
+    car.CarControl.Actuators.new_message().as_reader().as_builder()
+
     self.CC_prev = car.CarControl.new_message()
     self.CS_prev = car.CarState.new_message()
     self.initialized_prev = False
@@ -128,6 +133,11 @@ class Car:
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
     controller_available = self.CI.CC is not None and openpilot_enabled_toggle and not self.CP.dashcamOnly
     self.CP.passive = not controller_available or self.CP.dashcamOnly
+    # Publish the final gap limit before entering the CAN loop. A synchronous
+    # Params write in CI.init would block the first control frame on fsync.
+    gap_limit = 4 if self.CP.brand == "hyundai" and not self.CP.passive else 3
+    if self.params.get_int("LongitudinalPersonalityMax") != gap_limit:
+      self.params.put_int("LongitudinalPersonalityMax", gap_limit)
     if self.CP.passive:
       safety_config = structs.CarParams.SafetyConfig()
       safety_config.safetyModel = structs.CarParams.SafetyModel.noOutput
