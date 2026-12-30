@@ -1,5 +1,12 @@
 # WIP SYNC
 
+## 2026-12-30 (373차) -- carrot-ms `7b40134..2f3bfc9` 35건 점검, 3건 이식(carrot-ryu `e1917cb1f419333da062b6695afbfe889e1ff9ba`), 체크포인트 `6ae1dfbb` 유지
+
+- 반영(사용자 확정): `89a01cae`(수동), `af7222c3`, `e3145ce0`(레이더 지연·MPC 설정을 carrot-ryu에 맞춤). 상세는 WIP.md 373차.
+- 제외 제안 32건(사용자는 3건 이식만 지정): ControlIO·cereal 전달·모델셀렉터 미러 9, CAN·card 성능·ARM64 prebuilt 8, Parallax V4.4.4·Jetson 서명 5, 거리 0.1 m 표시·USB HUD 과속카메라 4, CN7 버튼·CAN-FD 현지시각 3, JetLink·CI·문서 3. 대부분 제목·설명·파일 목록으로 판단.
+- 다음 점검은 `2f3bfc9` 이후를 본다(`git cat-file -t`로 존재 확인).
+- 실차 검증: 미실시.
+
 ## 2026-12-29 (368차) -- carrot-ms `0573599..7b40134` 56건 점검, 3건 이식(carrot-ryu `6ca2a74`), 체크포인트 `6ae1dfbb` 유지
 
 - 반영(사용자 확정): `ca6ac983`, `87ff0c9d`, `b60aabfb`. 상세는 WIP.md 368차.

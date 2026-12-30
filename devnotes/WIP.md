@@ -1,5 +1,17 @@
 # WIP
 
+## 373차 (373cha, Claude, carrot-ms 3건 이식) — 코드 반영, 기기·실차 검증 미실시
+
+- 사용자 요청: "최신커밋분석" 뒤 "3개 다 이식하자". PowerShell.
+- 점검 범위: carrot-ms `7b40134..2f3bfc9` 35건(WIP_SYNC.md 373차). 이식: `89a01cae`, `af7222c3`, `e3145ce0`.
+- `89a01cae`(수동 이식): `LongitudinalPersonalityMax`를 인터페이스 생성(3)과 `CI.init`(4)에서 두 번 쓰던 것을 지우고, `card.py`가 CAN 루프 전에 최종값(현대 비패시브 4, 그 밖 3)을 값이 다를 때만 한 번 쓴다.
+- `af7222c3`: `card.py` 시작 때 pycapnp reader 검사와 actuators 복사를 미리 한 번 실행한다(임시 메시지만 사용).
+- `e3145ce0`: 선행차 전환·차로 이동 때의 보조 감속을 저장 로그로 비교하는 PC 도구 `tools/lead_handover/` 5개 파일. 주행 프로세스와 연결되지 않는다. carrot-ryu에 맞춘 것: `radar_motion/timing.py`가 없어 `carParams.radarDelay` 사용, MPC 설정에 `dynamicTFollowLC` 1.0, `autoNaviSpeedDecelRate` 1.5 추가, README 1줄.
+- 도구 한계: `source`가 `frontRadar`인 점만 후보라서 `EnableRadarTracks` 0으로 기록한 로그에서는 후보가 나오지 않는다(정적 판단).
+- 확인(PC): HYUNDAI_GENESIS `Car()` 초기화에서 인터페이스 생성은 값을 쓰지 않고 card가 4를 씀. 도구 테스트(`test_candidate.py`) 통과, 합성 로그로 MPC 재생 실행. `test_candidate.py`, `test_car_interfaces.py`, `selfdrive/car/tests`는 변경 전후 모두 278 failed / 100 passed / 7 errors로 실패 목록이 같다(`get_params` 인자 불일치 등 기존 실패).
+- 하지 않은 것: 실제 주행 로그 재생, 전체 pytest, 기기·실차 검증.
+- 코드: carrot-ryu `e1917cb1f419333da062b6695afbfe889e1ff9ba`.
+
 ## 372차 (372cha, Claude, 램프 감속 과다 수정) — 포기 기준 45도, 진입속도 하한 80
 
 - 사용자 요청: "고속도로 램프 turn 감속이 많이 됨. 이 코드를 없애거나, 최저속도를 80으로 하거나, 다른 개선책 분석" 뒤 "3번(45도 + 하한 80). Termux".
