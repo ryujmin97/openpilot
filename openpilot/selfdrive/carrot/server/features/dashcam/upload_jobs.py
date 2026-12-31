@@ -361,18 +361,11 @@ def start_job(job: dict[str, Any]) -> asyncio.Task:
 
 
 async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = None) -> dict[str, Any]:
-  """세그먼트(들)를 zip으로 압축해 Google Drive에 업로드한다.
+  """세그먼트마다 zip(qcamera/rlog)을 따로 만들어 Google Drive에 업로드한다.
 
-  [15차->16차 전환] 기존에는 세그먼트마다, 파일마다 개별 HTTP PUT으로
-  Carrot/Toss 서버에 올리고(`upload_folder_to_web`) 완료 후 `/complete`를
-  통지했다. 이제는 선택된 세그먼트들의 대상 파일(qcamera/rlog)을 하나의 zip으로
-  묶어 `gdrive_upload.upload_file_resumable()`로 단일 파일 업로드한다.
-
-  이 때문에 성공/실패 단위가 "세그먼트별"에서 "zip 전체"로 바뀐다: zip 안에
-  포함된 세그먼트는 업로드 성공 시 모두 ok=True, 압축 준비 단계에서 이미
-  실패한 세그먼트(파일 접근 오류 등)만 ok=False로 표시된다. 업로드 자체가
-  중간에 실패/취소되면 zip에 포함됐던 세그먼트 전부가 실패로 처리된다
-  (부분 업로드가 Drive에 남지 않으므로 실제 상태와 일치).
+  2개 이상 선택하면 날짜_시간 이름의 하위 폴더를 만들어 그 안에 올린다.
+  성공/실패는 세그먼트 단위다. 한 세그먼트가 실패해도 나머지는 계속 올리고,
+  취소하면 이미 올라간 zip은 Drive에 남는다.
   """
   params = Params() if HAS_PARAMS else None
 
@@ -481,110 +474,139 @@ async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = 
   ensure_not_canceled(job)
 
   timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-  zip_filename = f"{storage_label}_{timestamp}.zip"
   # [155차] /tmp(tmpfs, 콤마 기기 150M 고정)가 아니라 /data 하위(여유 수십 GB)에
-  # zip을 스테이징한다 -- 선택 세그먼트 합계가 tmpfs 용량을 넘기면 zip 작성
-  # 도중 OSError(Errno 28, No space left on device)로 실패했었다(FINDINGS.md
-  # 핵심 발견 56, WIP.md 155차 참고).
+  # zip을 스테이징한다(FINDINGS.md 핵심 발견 56). zip은 올린 직후 지운다.
   os.makedirs(DASHCAM_UPLOAD_TMP_DIR, exist_ok=True)
-  tmp_dir = tempfile.mkdtemp(prefix="carrot_dashcam_", dir=DASHCAM_UPLOAD_TMP_DIR)
-  zip_path = os.path.join(tmp_dir, zip_filename)
 
-  def build_zip() -> None:
-    # ZIP_STORED (무압축): qcamera는 이미 h265로, rlog는 이미 zstd로 압축돼
-    # 있어 추가 DEFLATE는 CPU만 태우고 용량 이득이 거의 없다(콤마 기기 CPU를
-    # 아끼는 쪽을 택함).
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
-      for idx0, segment in enumerate(segments):
-        files, prepare_error = normalized_prepared[idx0]
-        if prepare_error is not None:
-          continue
-        seg_dir = segment_dir(segment)
+  folder_id = None
+  folder_link = ""
+  if total > 1:
+    folder = await gdrive_upload.create_upload_folder(timestamp)
+    folder_id = str(folder.get("id") or "")
+    if not folder_id:
+      raise RuntimeError("Drive 폴더를 만들지 못했습니다")
+    folder_link = str(folder.get("webViewLink") or "")
+    if job:
+      job["remote_base_path"] = folder_link
+      job["upload_meta"] = meta
+
+  if job:
+    progress(
+      job,
+      message="Uploading to Google Drive",
+      current=0,
+      total=total,
+      percent=UPLOAD_PREPARING_END_PERCENT,
+      phase=UPLOAD_PHASE_UPLOADING,
+      phase_current=0,
+      phase_total=total_bytes,
+      bytes_current=0,
+      bytes_total=total_bytes,
+      bytes_per_second=0,
+    )
+
+  speed_samples: deque[tuple[float, int]] = deque([(time.monotonic(), 0)])
+  transfer_span = UPLOAD_TRANSFERRING_END_PERCENT - UPLOAD_PREPARING_END_PERCENT
+  done_bytes = 0
+
+  def report_bytes(sent: int) -> None:
+    if not job:
+      return
+    now = time.monotonic()
+    speed_samples.append((now, sent))
+    while len(speed_samples) > 2 and now - speed_samples[0][0] > 3.0:
+      speed_samples.popleft()
+    sample_time, sample_bytes = speed_samples[0]
+    elapsed = max(0.001, now - sample_time)
+    percent = UPLOAD_PREPARING_END_PERCENT + round(sent / total_bytes * transfer_span)
+    progress(
+      job,
+      percent=min(UPLOAD_TRANSFERRING_END_PERCENT, percent),
+      phase=UPLOAD_PHASE_UPLOADING,
+      phase_current=sent,
+      phase_total=total_bytes,
+      bytes_current=sent,
+      bytes_total=total_bytes,
+      bytes_per_second=max(0, round((sent - sample_bytes) / elapsed)),
+    )
+
+  async def upload_one(segment: str, files: list[Any]) -> dict[str, Any]:
+    nonlocal done_bytes
+    if not files:
+      raise RuntimeError("qcamera/rlog를 찾지 못했습니다")
+    seg_bytes = sum(max(0, int(item.get("size") or 0)) for item in files)
+    zip_filename = f"{storage_label}_{timestamp}_{segment}.zip"
+    tmp_dir = tempfile.mkdtemp(prefix="carrot_dashcam_", dir=DASHCAM_UPLOAD_TMP_DIR)
+    zip_path = os.path.join(tmp_dir, zip_filename)
+
+    def build_zip() -> None:
+      # ZIP_STORED (무압축): qcamera와 rlog는 이미 압축돼 있어 콤마 기기 CPU를 아낀다.
+      seg_dir = segment_dir(segment)
+      with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
         for item in files:
           name = str(item["name"])
           zf.write(os.path.join(seg_dir, name), arcname=f"{segment}/{name}")
 
-  try:
-    await asyncio.to_thread(build_zip)
-    ensure_not_canceled(job)
-
-    zip_size = os.path.getsize(zip_path)
-    if job:
-      progress(
-        job,
-        message="Uploading to Google Drive",
-        current=0,
-        total=total,
-        percent=UPLOAD_PREPARING_END_PERCENT,
-        phase=UPLOAD_PHASE_UPLOADING,
-        phase_current=0,
-        phase_total=zip_size,
-        bytes_current=0,
-        bytes_total=zip_size,
-        bytes_per_second=0,
-      )
-
-    transfer_started = time.monotonic()
-    speed_samples: deque[tuple[float, int]] = deque([(transfer_started, 0)])
-    transfer_span = UPLOAD_TRANSFERRING_END_PERCENT - UPLOAD_PREPARING_END_PERCENT
-
     def on_upload_progress(sent: int, size: int) -> None:
       # gdrive_upload calls this synchronously from inside its chunk loop;
-      # raising here (e.g. via ensure_not_canceled) aborts the upload in
-      # place, which is how mid-transfer cancellation is wired up without
-      # threading a cancel-check callback through gdrive_upload itself.
+      # raising here (e.g. via ensure_not_canceled) aborts the upload in place.
       ensure_not_canceled(job)
-      if not job:
-        return
-      now = time.monotonic()
-      speed_samples.append((now, sent))
-      while len(speed_samples) > 2 and now - speed_samples[0][0] > 3.0:
-        speed_samples.popleft()
-      sample_time, sample_bytes = speed_samples[0]
-      elapsed = max(0.001, now - sample_time)
       ratio = (sent / size) if size > 0 else 0.0
-      percent = UPLOAD_PREPARING_END_PERCENT + round(ratio * transfer_span)
-      progress(
-        job,
-        percent=min(UPLOAD_TRANSFERRING_END_PERCENT, percent),
-        phase=UPLOAD_PHASE_UPLOADING,
-        phase_current=sent,
-        phase_total=size,
-        bytes_current=sent,
-        bytes_total=size,
-        bytes_per_second=max(0, round((sent - sample_bytes) / elapsed)),
+      report_bytes(done_bytes + round(seg_bytes * min(1.0, ratio)))
+
+    try:
+      await asyncio.to_thread(build_zip)
+      ensure_not_canceled(job)
+      drive_result = await gdrive_upload.upload_file_resumable(
+        zip_path, zip_filename, progress_cb=on_upload_progress, folder_id=folder_id,
       )
+      if not drive_result.get("id"):
+        raise RuntimeError("Drive가 파일 ID를 돌려주지 않았습니다")
+      return drive_result
+    finally:
+      done_bytes += seg_bytes
+      shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    drive_result = await gdrive_upload.upload_file_resumable(
-      zip_path, zip_filename, progress_cb=on_upload_progress,
-    )
-  finally:
-    shutil.rmtree(tmp_dir, ignore_errors=True)
-
-  ensure_not_canceled(job)
-
-  web_link = str(drive_result.get("webViewLink") or "")
-  uploaded_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
   results: list[dict[str, Any]] = []
+  if job:
+    job["partial_results"] = results
   for idx0, segment in enumerate(segments):
+    ensure_not_canceled(job)
     files, prepare_error = normalized_prepared[idx0]
     entry = {
       "segment": segment,
       "route": route_name(segment),
       "segmentIndex": segment_index(segment),
-      "ok": prepare_error is None,
-      "remotePath": web_link,
+      "ok": False,
+      "remotePath": "",
       "files": files,
     }
-    if prepare_error is not None:
-      entry["error"] = str(prepare_error)
+    try:
+      if prepare_error is not None:
+        raise prepare_error
+      drive_result = await upload_one(segment, files)
+      entry["ok"] = True
+      entry["remotePath"] = str(drive_result.get("webViewLink") or "")
+      entry["driveFileId"] = drive_result.get("id")
+      entry["driveFileName"] = drive_result.get("name")
+    except UploadCanceled:
+      raise
+    except Exception as exc:
+      entry["error"] = str(exc)
+      if job:
+        append(job, f"FAILED {segment}: {exc}")
     results.append(entry)
-  if job:
-    job["partial_results"] = results
+    if job:
+      progress(job, current=len(results), total=total)
+
+  ensure_not_canceled(job)
+
+  web_link = folder_link or (str(results[0].get("remotePath") or "") if total == 1 else "")
+  uploaded_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
   ok_count = sum(1 for item in results if item["ok"])
   response_payload = {
-    "ok": ok_count == len(results) and bool(drive_result.get("id")),
+    "ok": ok_count == len(results),
     "uploaded": ok_count,
     "total": len(results),
     "uploadedAt": uploaded_at,
@@ -594,9 +616,10 @@ async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = 
     "meta": meta,
     "results": results,
     "message": f"{ok_count}/{len(results)} uploaded to Google Drive",
-    "driveFileId": drive_result.get("id"),
-    "driveFileName": drive_result.get("name"),
+    "driveFolderId": folder_id or "",
   }
+  if ok_count < len(results):
+    response_payload["error"] = next(item["error"] for item in results if not item["ok"])
   response_payload["shareText"] = upload.upload_share_text(response_payload)
 
   if job:
