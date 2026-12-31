@@ -189,6 +189,11 @@ ROUTE_ROAD_LIMIT_FLOOR_CURVATURE = 0.02
 ROUTE_CITY_FLOOR_CURVATURE = 1.0 / 150.0
 
 
+# 378차: 고속도로·램프(highway_context)에서는 route 목표속도를 이 아래로 낮추지 않는다. 지도 경로선의 뾰족한 꺾임이
+# 급커브로 계산돼 반경 약 150 m 램프에서 40까지 떨어졌다. 더 급한 곳은 비전 커브 감속에 맡긴다.
+ROUTE_HIGHWAY_MIN_KPH = 70.0
+
+
 def route_speeds_with_road_limit(raw_speeds, road_limit, floor_curvature=ROUTE_ROAD_LIMIT_FLOOR_CURVATURE):
   floor_from = float(np.interp(floor_curvature, V_CURVE_LOOKUP_BP, V_CRUVE_LOOKUP_VALS))
   return np.where(raw_speeds > floor_from, np.maximum(raw_speeds, road_limit), raw_speeds)
@@ -736,7 +741,10 @@ class CarrotMan:
 
     # carrot_serv.update_navi()가 같은 계수와 하한을 적용하므로, 제동 기울기가 아니라 그 목표속도 기준으로 계획한다.
     factor = max(.01, self.carrot_serv.mapTurnSpeedFactor)
-    targets = np.maximum(speeds * factor, self.carrot_serv.autoCurveSpeedLowerLimit)
+    lower_limit = self.carrot_serv.autoCurveSpeedLowerLimit
+    if getattr(self.carrot_serv, 'highway_context', False):
+      lower_limit = max(lower_limit, ROUTE_HIGHWAY_MIN_KPH)
+    targets = np.maximum(speeds * factor, lower_limit)
     out_speed = route_turn_speed_preview(targets, ROUTE_STEP_M, v_ego, deceleration) / factor
 
     # candidate3(161차): 전방 창이 직선일 때만 사이클간 슬루 제한. 실제 커브 감속에는 관여하지 않는다.

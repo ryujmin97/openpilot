@@ -198,6 +198,24 @@ def test_curve_ahead_lowers_route_speed_and_passed_curve_is_released():
 
 
 @needs_shapely
+def test_highway_context_floors_route_speed_at_70():
+  # 378차: 고속도로·램프에서는 급한 꺾임이 있어도 route 목표를 70 밑으로 낮추지 않는다. 그 밖에서는 그대로다.
+  def min_speed(highway):
+    man = _man(_right_turn_route())
+    man.carrot_serv.nRoadLimitSpeed = 0
+    man.carrot_serv.highway_context = highway
+    speeds = []
+    for north in (300.0, 450.0, 540.0, 590.0):
+      _place_xy(man, 0.0, north)
+      man.navi_route_speed_filt = None
+      speeds.append(man.carrot_navi_route()[2])
+    return min(speeds)
+
+  assert min_speed(False) < 60.0
+  assert min_speed(True) == pytest.approx(carrot_man.ROUTE_HIGHWAY_MIN_KPH)
+
+
+@needs_shapely
 def test_off_ramp_lookahead_still_extends_horizon():
   # 저속(5 m/s)에서는 속도 기반 시야가 300 m라 550 m 앞 급회전이 보이지 않지만,
   # 진출 램프 안내 중에는 223/224차 600 m 시야가 유지돼 보인다.
