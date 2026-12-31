@@ -1,5 +1,14 @@
 # WIP
 
+## 376차 (376cha, Claude, 로그탭 선택 다운로드·전송 막대, tmux 자동 전송 끔) — 코드 반영, 기기·실차 검증 미실시
+
+- 사용자 요청: 로그탭에서 로그·영상을 선택하면 `다운로드`, `전송` 버튼을 간편하게 보이게(다운로드는 PC·폰으로, 전송은 Google Drive로), 수정 화면 확인. 추가 요청: "전송을 누르면 tmux 파일이 자동 전송되는데, 안되게". PowerShell.
+- 로그탭: 선택이 있으면 화면 아래에 선택 막대(해제·개수·다운로드·전송) 표시. 기존 목록 위의 선택 다운로드/전송 버튼은 제거. 대시캠은 새 `POST /api/dashcam/download-zip`(qcamera + rlog, 무압축 zip 스트리밍), 화면녹화·스크린샷은 기존 파일별 다운로드 사용.
+- 전송 확인창이 설정값(log_upload_target) 때문에 "Carrot server"로 표시될 수 있던 것을 실제 대상인 Google Drive로 고정.
+- tmux: 코드상 전송 버튼의 업로드에는 tmux가 없다. 자동 전송은 `carrot_man.py`의 주행 시작 60초 뒤 전송과 CarrotException(log/exception/can_error/spi_error/egpu_error) 전송이었다. 둘 다 끔(`CARROT_AUTO_ONROAD_DIAGNOSTICS` 기본값 0). 도구탭 수동 `send tmux`(tmux_send)는 유지. 사용자가 본 파일이 이 경로인지는 파일명 미확인.
+- 커밋: carrot-ryu `7aec4b5` -> `1f2e8b1431b6d63270718eeb6d7e93849a30a965`.
+- 검증: web node 테스트 792 통과·1 실패(numpy 필요한 projection fixture), 번들 재빌드, zip 엔드포인트를 임시 aiohttp 서버에서 실행해 원본과 바이트 일치, Playwright(390px, 가짜 데이터)로 막대 표시·해제·전체 선택·다운로드 요청 확인. tmux 분기는 py_compile만 했다.
+
 ## 375차 (375cha, Claude, 녹화 종료 시 끝부분 잘림 수정) — 코드 반영, 기기·실차 검증 미실시
 
 - 사용자 요청: 코드 분석 결과 1번(녹화 끝부분 잘림) "진행". PowerShell.
