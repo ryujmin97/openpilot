@@ -1,5 +1,18 @@
 # WIP
 
+## 378차 (378cha, Claude, route 감속 40 급감 수정) — 고속도로·램프에서 route 목표 하한 70, 기기·실차 검증 미실시
+
+- 사용자 요청: "고속도로 램프곡률상 70정도가 적당한데 40까지 떨어짐" 뒤 "1번 termux".
+- 로그: route 0000057d--1406953788 세그먼트 1·2, 기기 커밋 06cef7e, 호남 고속도로지선. zip `HYUNDAI_GENESIS_541384155f4f8ca5_20261231_120806.zip`.
+- 증상: 분기를 지난 뒤 route 목표속도가 61 -> 40 (소스 route). 실제 주행 곡률 반경 약 150 m, 비전 vTurn 크기 대략 64~72.
+- 원인: 경로선 꼭짓점이 61도로 꺾임(앞 선분 168 m, 뒤 243 m). 성긴 점 제외 조건(앞뒤 모두 200 m 이상)에 안 걸려 급커브로 계산됐고 AutoCurveSpeedLowerLimit 40에서 멈췄다. 372차의 램프 하한 80은 진입 감속에만 적용된다.
+- 수정: `carrot_man.py` `ROUTE_HIGHWAY_MIN_KPH = 70`. highway_context이면 route 목표 하한을 max(설정 하한, 70)으로 한다. 그 밖의 도로는 그대로.
+- 검증(PC): 로그의 navRoute를 route_speed 함수로 재계산(배율 1.44): 수정 전 40(로그 40과 같음), 70 하한 적용 시 같은 지점 70. 이 재계산은 _route_curve_speed 전체(중앙값·슬루) 재생이 아니다. route/ramp/speed/navi 테스트(test_cluster_navi.py 제외) 343 통과, 2 실패(수정 전과 같음). 새 테스트 1개는 수정 전 실패, 수정 후 통과.
+- 주의: 더 급한 램프도 route는 70까지만 낮춘다. 그 아래는 비전 감속에 맡긴다. highway_context가 유지되는 고속도로 이탈 직후 구간에도 적용된다. 반경 150 m를 70으로 돌면 횡가속 약 2.5 m/s².
+- 참고: Google Drive 연결은 10 MB 넘는 파일을 못 받는다(26 MB zip 실패). 큰 로그는 채팅 첨부로 받는다. 377차의 "큰 zip 내려받기 확인" 항목은 이것으로 닫는다.
+- 실차 검증: 미실시. 다음 주행에서 같은 램프의 route 목표(70 이상)와 커브 거동을 확인한다.
+- 코드: carrot-ryu `c742c2878114b0db7916f36c70cb668ac911623f`.
+
 ## 377차 계속 (377cha, Claude, 로그 전달 방식을 Google Drive 직접 검색으로 결정) — 지침 22절 추가
 
 - 377차 반영 확인: carrot-ryu `06cef7e`, carrot-ryu-note `9ed88f7`, GitHub 직접 조회.
