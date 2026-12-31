@@ -111,6 +111,10 @@ VISION_CLOSING_BIAS_STD_GAIN = 2.0
 VISION_CLOSING_BIAS_MAX_MPS = 4.5
 VISION_CLOSING_BIAS_RISE_TAU_S = 0.4
 VISION_CLOSING_BIAS_FALL_TAU_S = 1.0
+# Off while changing lanes and shortly after: the vision lead is then a new car
+# in the target lane, and the correction made a faster truck look slower.
+VISION_CLOSING_BIAS_LANE_CHANGE_HOLD_S = 4.0
+VISION_CLOSING_BIAS_LANE_CHANGE_STATES = ("laneChangeStarting", "laneChangeFinishing")
 # The SCC track is the only moving lead on radar-unavailable-front cars (e.g.
 # Genesis DH). Vision range at 50-70 m is noisy (xStd 4-12 m) and sits
 # 8-11 m nearer than the continuously tracked SCC lead on single frames, which
@@ -529,6 +533,12 @@ class DPathRadarController:
     self._vision_central_gate_release_frames = 0
     self._vision_closing_bias_mps = 0.0
     self._vision_closing_bias_time_s: float | None = None
+    self._lane_change_time_s: float | None = None
+
+  def _note_lane_change(self, model: Any, time_s: float) -> None:
+    state = getattr(getattr(model, "meta", None), "laneChangeState", None)
+    if state in VISION_CLOSING_BIAS_LANE_CHANGE_STATES:
+      self._lane_change_time_s = time_s
 
   def _reset_vision_closing_bias(self) -> None:
     self._vision_closing_bias_mps = 0.0
@@ -543,6 +553,10 @@ class DPathRadarController:
   ) -> None:
     """Slow a closing vision-only lead on SCC-only highway driving."""
     if self.enable_radar_tracks > 0:
+      return
+    changed_s = self._lane_change_time_s
+    if changed_s is not None and 0.0 <= time_s - changed_s <= VISION_CLOSING_BIAS_LANE_CHANGE_HOLD_S:
+      self._reset_vision_closing_bias()
       return
     previous_s = self._vision_closing_bias_time_s
     dt = 0.05 if previous_s is None else time_s - previous_s
@@ -943,6 +957,7 @@ class DPathRadarController:
     yaw_rate_rad_s: float = 0.0,
     radar_to_model_time_s: float = 0.0,
   ) -> DPathRadarOutput:
+    self._note_lane_change(model, time_s)
     path = _model_path(model)
     if len(path) < 2:
       self.primary_matcher.reset()
