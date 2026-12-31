@@ -1509,3 +1509,83 @@
     font-size: 12.5px;
   }
 }
+
+/* Selection bar: appears only while something is checked. */
+.logs-shell {
+  position: relative;
+}
+
+.logs-selection-bar {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(var(--app-nav-bottom-gap, var(--nav-bar-height)) + 10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 2 * var(--logs-content-inline)));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--md-outline-var);
+  border-radius: 16px;
+  background: var(--md-surface-con-high, var(--md-surface, #1f2226));
+  color: var(--md-on-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.logs-selection-bar[hidden] {
+  display: none;
+}
+
+.logs-selection-bar__count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.logs-selection-bar button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.logs-selection-bar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.logs-selection-bar__clear {
+  width: 42px;
+  background: transparent;
+  color: var(--md-on-surface-var);
+}
+
+.logs-selection-bar__button {
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+  color: var(--md-on-surface);
+}
+
+.logs-selection-bar__button--primary {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.logs-shell.has-selection .dashcam-routes,
+.logs-shell.has-selection .screenrecord-list {
+  padding-bottom: calc(var(--app-nav-bottom-gap, var(--nav-bar-height)) + 84px + env(safe-area-inset-bottom, 0px));
+}

@@ -10,10 +10,10 @@ import {
   cancelDashcamRouteRender,
   dashcamDefaultRouteHeight,
   dashcamLayoutKey,
-  dashcamSelectedForRoute,
   dashcamSortDirection,
   dashcamState,
   dashcamWindowNeedsRender,
+  downloadDashcamSegments,
   loadDashcamReadState,
   loadDashcamRoutes,
   markDashcamScrollBusy,
@@ -807,6 +807,7 @@ function activateLogsTab(tab, options = {}) {
     if (panel) panel.hidden = !selected;
   }
   logsTabsController?.sync();
+  syncLogsSelectionBar();
 
   if (shouldLoad) {
     if (logsActiveTab === "screen" && !screenrecordState.initialized) {
@@ -823,6 +824,62 @@ function activateLogsTab(tab, options = {}) {
   }
   if (options.restoreScroll !== false) restoreLogsScrollTop(logsActiveTab);
 }
+
+// Selection bar: one download/send pair for whatever is checked on the open tab.
+function currentLogsSelection() {
+  if (logsActiveTab === "screen") {
+    return {
+      dashcam: [],
+      recordings: screenrecordSelectedVideos().map((video) => video.id),
+      photos: screenshotsSelectedPhotos().map((photo) => photo.id),
+    };
+  }
+  return { dashcam: Array.from(dashcamState.selected), recordings: [], photos: [] };
+}
+
+function syncLogsSelectionBar() {
+  const bar = document.getElementById("logsSelectionBar");
+  if (!bar) return;
+  const { dashcam, recordings, photos } = currentLogsSelection();
+  const count = dashcam.length + recordings.length + photos.length;
+  bar.hidden = count === 0;
+  bar.closest(".logs-shell")?.classList.toggle("has-selection", count > 0);
+  if (!count) return;
+  document.getElementById("logsSelectionLabel").textContent = getUIText("selected_count", "{count} selected", { count });
+  bar.querySelector('[data-action="clear-selection"]').setAttribute("aria-label", getUIText("deselect_all", "Deselect all"));
+  bar.querySelector('[data-action="download-selection"] span').textContent = getUIText("download", "Download");
+  bar.querySelector('[data-action="upload-selection"] span').textContent = getUIText("upload_send", "Send");
+}
+
+function clearLogsSelection() {
+  if (logsActiveTab === "screen") {
+    toggleScreenrecordSelectAll(true);
+    toggleScreenshotSelectAll(true);
+  } else {
+    dashcamState.selected.clear();
+    document.querySelectorAll("#dashcamRoutes [data-route-card]").forEach((card) => {
+      updateDashcamRouteSelectionUi(card.dataset.routeCard || "");
+    });
+  }
+  syncLogsSelectionBar();
+}
+
+async function runLogsSelectionAction(action) {
+  const { dashcam, recordings, photos } = currentLogsSelection();
+  if (action === "clear-selection") {
+    clearLogsSelection();
+  } else if (action === "download-selection") {
+    if (dashcam.length) await downloadDashcamSegments(dashcam);
+    if (recordings.length) downloadScreenrecordVideos(recordings);
+    if (photos.length) downloadScreenshots(photos);
+  } else if (action === "upload-selection") {
+    if (dashcam.length) await uploadDashcamSegments(dashcam);
+    if (recordings.length) await uploadScreenrecordVideos(recordings);
+    if (photos.length) await uploadScreenshots(photos);
+  }
+}
+
+window.addEventListener("carrot:logs-selectionchange", syncLogsSelectionBar);
 
 function bindLogsTabs(tabList) {
   if (!tabList) return;
@@ -954,10 +1011,6 @@ function bindLogsPage() {
       } else if (action === "select-route") {
         const shouldClear = actionEl.dataset.selected === "1";
         toggleDashcamRouteSelectAll(route, shouldClear).catch(() => {});
-      } else if (action === "upload-selected") {
-        const entry = dashcamState.routes.find((item) => item.route === route);
-        const targets = dashcamSelectedForRoute(entry || { segmentFolders: [] });
-        uploadDashcamSegments(targets).catch(() => {});
       }
     });
     routesHost.addEventListener("change", (ev) => {
@@ -1002,6 +1055,15 @@ function bindLogsPage() {
     });
   }
 
+  const selectionBar = document.getElementById("logsSelectionBar");
+  if (selectionBar && selectionBar.dataset.bound !== "1") {
+    selectionBar.dataset.bound = "1";
+    selectionBar.addEventListener("click", (ev) => {
+      const action = ev.target?.closest?.("[data-action]")?.dataset.action;
+      if (action) runLogsSelectionAction(action).catch(() => {});
+    });
+  }
+
   const screenToolbar = document.getElementById("screenrecordToolbar");
   if (screenToolbar && screenToolbar.dataset.bound !== "1") {
     screenToolbar.dataset.bound = "1";
@@ -1011,10 +1073,6 @@ function bindLogsPage() {
       const action = actionEl.dataset.action;
       if (action === "select-all-screenrecord") {
         toggleScreenrecordSelectAll(actionEl.dataset.selected === "1");
-      } else if (action === "download-selected-screenrecord") {
-        downloadScreenrecordVideos(screenrecordSelectedVideos().map((video) => video.id));
-      } else if (action === "upload-selected-screenrecord") {
-        uploadScreenrecordVideos(screenrecordSelectedVideos().map((video) => video.id)).catch(() => {});
       }
     });
   }
@@ -1053,10 +1111,6 @@ function bindLogsPage() {
       const action = actionEl.dataset.action;
       if (action === "select-all-screenshots") {
         toggleScreenshotSelectAll(actionEl.dataset.selected === "1");
-      } else if (action === "download-selected-screenshots") {
-        downloadScreenshots(screenshotsSelectedPhotos().map((photo) => photo.id));
-      } else if (action === "upload-selected-screenshots") {
-        uploadScreenshots(screenshotsSelectedPhotos().map((photo) => photo.id)).catch(() => {});
       }
     });
   }

@@ -844,7 +844,6 @@ function dashcamRouteCardHtml(entry, index = 0, options = {}) {
         <div class="dashcam-selection-row">
           <span class="dashcam-selection-count">${escapeHtml(getUIText("selected_count", "{count} selected", { count: selected.length }))}</span>
           <button class="smallBtn" type="button" data-action="select-route" data-route="${routeAttr}" data-selected="${allSelected ? "1" : "0"}">${escapeHtml(selectLabel)}</button>
-          <button class="smallBtn btn--filled" type="button" data-action="upload-selected" data-route="${routeAttr}" ${selected.length ? "" : "disabled"}>${escapeHtml(getUIText("upload_selected", "Upload selected"))}</button>
           <button class="smallBtn dashcam-group-menu-btn dashcam-group-menu-btn--row" type="button" data-action="route-menu" data-route="${routeAttr}" aria-label="${escapeHtml(getUIText("group_menu", "Group menu"))}" title="${escapeHtml(getUIText("group_menu", "Group menu"))}">
             <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2m12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2m-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2"/></svg>
           </button>
@@ -856,6 +855,7 @@ function dashcamRouteCardHtml(entry, index = 0, options = {}) {
 }
 
 function renderDashcamRoutes(options = {}) {
+  queueMicrotask(notifyLogsSelectionChanged);
   const host = document.getElementById("dashcamRoutes");
   if (!host) return;
   const animate = options.animate !== false;
@@ -902,6 +902,7 @@ function renderDashcamRoutes(options = {}) {
 }
 
 function renderDashcamRoute(route) {
+  queueMicrotask(notifyLogsSelectionChanged);
   const host = document.getElementById("dashcamRoutes");
   if (!host) return false;
   const routes = dashcamState.routes || [];
@@ -929,6 +930,10 @@ function renderDashcamRoute(route) {
   return true;
 }
 
+function notifyLogsSelectionChanged() {
+  window.dispatchEvent(new CustomEvent("carrot:logs-selectionchange"));
+}
+
 function updateDashcamRouteSelectionUi(route) {
   const host = document.getElementById("dashcamRoutes");
   if (!host) return false;
@@ -954,8 +959,6 @@ function updateDashcamRouteSelectionUi(route) {
       : getUIText("select_all", "Select all");
   }
 
-  const uploadBtn = card.querySelector('[data-action="upload-selected"]');
-  if (uploadBtn) uploadBtn.disabled = selected.length === 0;
 
   card.querySelectorAll('input[data-action="select-segment"]').forEach((input) => {
     const segment = input.dataset.segment || "";
@@ -963,6 +966,7 @@ function updateDashcamRouteSelectionUi(route) {
   });
   card.dataset.renderKey = dashcamRouteRenderKey(entry);
 
+  notifyLogsSelectionChanged();
   return true;
 }
 
@@ -1110,6 +1114,7 @@ async function loadDashcamRoutes({ silent = false, append = false } = {}) {
     const validSegments = new Set(routes.flatMap((entry) => dashcamSegmentsForRoute(entry)));
     dashcamState.expanded = new Set(Array.from(dashcamState.expanded).filter((route) => validRoutes.has(route)));
     dashcamState.selected = new Set(Array.from(dashcamState.selected).filter((segment) => validSegments.has(segment)));
+    notifyLogsSelectionChanged();
     dashcamState.routeHeights = Object.fromEntries(
       Object.entries(dashcamState.routeHeights || {}).filter(([route]) => validRoutes.has(route))
     );
@@ -1652,11 +1657,8 @@ async function uploadDashcamSegments(segments, options = {}) {
       });
       return;
     }
-    let uploadTarget = "carrot";
-    try {
-      if (typeof loadWebSettings === "function") await loadWebSettings();
-      if (typeof getWebSettingByKey === "function") uploadTarget = getWebSettingByKey("log_upload_target", "carrot") || "carrot";
-    } catch {}
+    // 로그탭 전송은 서버에서 항상 Google Drive로 올라간다.
+    const uploadTarget = "gdrive";
     const ok = await appConfirm("", {
       title: getUIText("log_upload", "Upload Logs"),
       html: true,
@@ -1767,6 +1769,34 @@ async function uploadDashcamSegments(segments, options = {}) {
     if (activityId && typeof endAppActivity === "function") endAppActivity(activityId);
     if (jobId && dashcamUploadActiveJobId === jobId) dashcamUploadActiveJobId = null;
   }
+}
+
+// One zip with each segment's qcamera + rlog, saved by the browser itself.
+// The summary call first turns "still recording" / "no rlog" into a toast
+// instead of a broken download.
+async function downloadDashcamSegments(segments) {
+  const targets = Array.from(new Set(segments || [])).filter(Boolean).sort();
+  if (!targets.length) return;
+  try {
+    await postJson("/api/dashcam/upload/summary", { segments: targets });
+  } catch (error) {
+    showAppToast(`${getUIText("download", "Download")} ${getUIText("error", "Error")}: ${error?.message || error}`, {
+      tone: "error",
+      duration: 4200,
+    });
+    return;
+  }
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = "/api/dashcam/download-zip";
+  form.hidden = true;
+  const input = document.createElement("input");
+  input.name = "segments";
+  input.value = targets.join(",");
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
 }
 
 async function uploadRecentDashcamSegments(limit) {
@@ -2054,6 +2084,7 @@ export {
   dashcamSortDirection,
   dashcamState,
   dashcamWindowNeedsRender,
+  downloadDashcamSegments,
   loadDashcamRoutes,
   markDashcamScrollBusy,
   maybeLoadMoreDashcamRoutes,

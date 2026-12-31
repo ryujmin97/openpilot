@@ -3,6 +3,7 @@ import mimetypes
 import os
 import threading
 import time
+import zipfile
 from urllib.parse import quote
 
 from aiohttp import web
@@ -463,6 +464,60 @@ async def api_dashcam_download(request: web.Request) -> web.StreamResponse:
   raise web.HTTPNotFound(text="artifact not found")
 
 
+class _ZipSink:
+  """Write-only buffer: without tell/seek, zipfile emits a streamable archive."""
+
+  def __init__(self) -> None:
+    self.buffer = bytearray()
+
+  def write(self, data) -> int:
+    self.buffer += data
+    return len(data)
+
+  def flush(self) -> None:
+    pass
+
+  def take(self) -> bytes:
+    data = bytes(self.buffer)
+    self.buffer.clear()
+    return data
+
+
+async def api_dashcam_download_zip(request: web.Request) -> web.StreamResponse:
+  """Stream the selected segments' qcamera + rlog as one stored zip (no temp file)."""
+  form = await request.post()
+  segments = [safe_segment(item) for item in str(form.get("segments") or "").split(",") if item]
+  if not segments:
+    raise web.HTTPBadRequest(text="missing segments")
+
+  members: list[tuple[str, str]] = []
+  for segment in segments:
+    if not await asyncio.to_thread(segment_is_complete, segment):
+      raise web.HTTPConflict(text=f"segment is still recording or incomplete: {segment}")
+    segment_path = segment_dir(segment)
+    for item in await asyncio.to_thread(segment_file_summary, segment_path):
+      members.append((os.path.join(segment_path, item["name"]), f"{segment}/{item['name']}"))
+
+  filename = f"{segments[0]}.zip" if len(segments) == 1 else f"{segments[0]}_and_{len(segments) - 1}_more.zip"
+  response = web.StreamResponse(headers={
+    "Content-Type": "application/zip",
+    "Content-Disposition": f'attachment; filename="{filename}"',
+  })
+  await response.prepare(request)
+
+  sink = _ZipSink()
+  with zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED) as archive:
+    for path, arcname in members:
+      info = zipfile.ZipInfo.from_file(path, arcname)
+      with open(path, "rb") as source, archive.open(info, "w", force_zip64=True) as target:
+        while chunk := await asyncio.to_thread(source.read, 1024 * 1024):
+          target.write(chunk)
+          await response.write(sink.take())
+  await response.write(sink.take())
+  await response.write_eof()
+  return response
+
+
 async def api_dashcam_upload_summary(request: web.Request) -> web.Response:
   try:
     segments = await request_upload_segments(request)
@@ -583,6 +638,7 @@ def register(app: web.Application) -> None:
   app.router.add_get("/api/dashcam/replay-source/{segment}", api_dashcam_replay_source)
   app.router.add_get("/api/dashcam/replay-source/{segment}/{kind}", api_dashcam_replay_source_file)
   app.router.add_get("/api/dashcam/download/{segment}/{kind}", api_dashcam_download)
+  app.router.add_post("/api/dashcam/download-zip", api_dashcam_download_zip)
   app.router.add_post("/api/dashcam/upload/summary", api_dashcam_upload_summary)
   app.router.add_post("/api/dashcam/upload/start", api_dashcam_upload_start)
   app.router.add_post("/api/dashcam/upload/test", api_dashcam_upload_test)

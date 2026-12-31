@@ -62,7 +62,7 @@ NAVI_IMAGE_PARAM = "CarrotNaviImage"
 NAVI_IMAGE_BASE64_MAX_CHARS = 6 * 1024 * 1024
 NAVI_ROUTE_MAX_POINTS = 4096
 NAVI_ROUTE_SUMMARY_MAX_SCAN = 20000
-AUTO_ONROAD_DIAGNOSTICS = os.environ.get("CARROT_AUTO_ONROAD_DIAGNOSTICS", "1").strip().lower() in ("1", "true", "yes", "on")
+AUTO_ONROAD_DIAGNOSTICS = os.environ.get("CARROT_AUTO_ONROAD_DIAGNOSTICS", "0").strip().lower() in ("1", "true", "yes", "on")
 BROADCAST_INTERVAL = 1.0
 BROADCAST_REMOTE_INTERVAL = 0.2
 BROADCAST_NETWORK_ERROR_RETRY_INTERVAL = 5.0
@@ -1450,6 +1450,13 @@ class CarrotMan:
             reset_carrot_exception_tmux_send_queue()
             carrot_exception = None
             print("[carrot_man] CAN error tmux canceled after going offroad")
+
+          # tmux 자동 전송 끔: 수동 요청(tmux_send)만 전송하고 나머지 사유는 비운다.
+          if not AUTO_ONROAD_DIAGNOSTICS and carrot_exception in CARROT_EXCEPTION_TMUX_REASONS \
+              and carrot_exception != "tmux_send":
+            self.params.put("CarrotException", "")
+            reset_carrot_exception_tmux_send_queue()
+            carrot_exception = None
 
           if carrot_exception in CARROT_EXCEPTION_TMUX_REASONS \
               and pending_tmux_reason is None and now >= pending_tmux_next_attempt_at:

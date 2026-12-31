@@ -214,6 +214,7 @@ function renderScreenrecordToolbar() {
   const videos = screenrecordState.videos || [];
   if (!videos.length) {
     wrap.hidden = true;
+    window.dispatchEvent(new CustomEvent("carrot:logs-selectionchange"));
     return;
   }
   wrap.hidden = false;
@@ -230,18 +231,7 @@ function renderScreenrecordToolbar() {
       ? getUIText("deselect_all", "Deselect all")
       : getUIText("select_all", "Select all");
   }
-
-  const downloadBtn = toolbar.querySelector('[data-action="download-selected-screenrecord"]');
-  if (downloadBtn) {
-    downloadBtn.textContent = getUIText("download_selected", "Download selected");
-    downloadBtn.disabled = selectedCount === 0;
-  }
-
-  const uploadBtn = toolbar.querySelector('[data-action="upload-selected-screenrecord"]');
-  if (uploadBtn) {
-    uploadBtn.textContent = getUIText("upload_selected", "Upload selected");
-    uploadBtn.disabled = selectedCount === 0;
-  }
+  window.dispatchEvent(new CustomEvent("carrot:logs-selectionchange"));
 }
 
 // Bulk state changes (select-all/deselect-all) don't recreate already-mounted

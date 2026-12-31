@@ -515,8 +515,6 @@
               <div id="screenshotsToolbar" class="dashcam-selection-row">
                 <span id="screenshotsSelectionCount" class="dashcam-selection-count"></span>
                 <button class="smallBtn" type="button" data-action="select-all-screenshots" data-selected="0"></button>
-                <button class="smallBtn" type="button" data-action="download-selected-screenshots" disabled></button>
-                <button class="smallBtn btn--filled" type="button" data-action="upload-selected-screenshots" disabled></button>
               </div>
             </div>
           </div>
@@ -524,12 +522,25 @@
             <div id="screenrecordToolbar" class="dashcam-selection-row">
               <span id="screenrecordSelectionCount" class="dashcam-selection-count"></span>
               <button class="smallBtn" type="button" data-action="select-all-screenrecord" data-selected="0"></button>
-              <button class="smallBtn" type="button" data-action="download-selected-screenrecord" disabled></button>
-              <button class="smallBtn btn--filled" type="button" data-action="upload-selected-screenrecord" disabled></button>
             </div>
           </div>
           <div id="screenrecordVideos" class="screenrecord-list"></div>
         </section>
+
+        <div id="logsSelectionBar" class="logs-selection-bar" role="toolbar" hidden>
+          <button class="logs-selection-bar__clear" type="button" data-action="clear-selection">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+          <span id="logsSelectionLabel" class="logs-selection-bar__count" aria-live="polite"></span>
+          <button class="logs-selection-bar__button" type="button" data-action="download-selection">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7z"/></svg>
+            <span></span>
+          </button>
+          <button class="logs-selection-bar__button logs-selection-bar__button--primary" type="button" data-action="upload-selection">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h14v2H5m7 3 5 5h-3v6h-4v-6H7z"/></svg>
+            <span></span>
+          </button>
+        </div>
       </div>
     </div>
 
