@@ -1,5 +1,17 @@
 # WIP
 
+## 375차 (375cha, Claude, 녹화 종료 시 끝부분 잘림 수정) — 코드 반영, 기기·실차 검증 미실시
+
+- 사용자 요청: 코드 분석 결과 1번(녹화 끝부분 잘림) "진행". PowerShell.
+- 원인: 뒤쪽 `close_ffmpeg`가 저장 스레드가 끝나기 전에 `self._ffmpeg_queue` 등을 None으로 만들어, 스레드가 다음 프레임을 꺼내다 예외로 종료.
+- 수정(`application.py`): 저장 스레드가 큐·정지 신호·프로세스를 인자로 받아 자기 참조를 씀. 대기열이 꽉 찬 경우 종료 표시를 1초까지 기다려 넣음. 30초 뒤에도 스레드가 살아 있으면 ffmpeg를 kill. 쓰이지 않던 앞쪽 중복 `close_ffmpeg` 삭제.
+- 테스트: 새 `lib/tests/test_close_ffmpeg.py`.
+- 확인(PC, 실제 ffmpeg, 1920x1080 30프레임): 수정 전 mp4 22프레임, 수정 후 30프레임. 읽지 않는 프로세스(sleep)로 흉내 낸 정지 상황은 30초 뒤 반환.
+- `test_ui_render_costs.py::test_encoder_backpressure_skips_gpu_readback[False]`는 수정 전에도 실패(테스트 객체에 `_record_timestamped` 없음), 고치지 않음.
+- 하지 않은 것: 전체 pytest, 기기·실차 검증.
+- 코드: carrot-ryu `7aec4b5f5e8d85c4eb7b42ced201dd3112570fa0`.
+- 이전 대화의 코드 분석에서 남은 후보(이 세션에서 재확인 안 함): (a) route 속도 테스트가 옛 기대값 70, 현재 84 (b) 알림 한국어 번역에 `Auto Hold Active` 누락 (c) `test_events_defined`에서 `radarStationaryLead`가 EVENTS에 없음 (d) 미러의 지연 보상 누락은 기기가 carrot_legacy 엔진일 때만 해당, `engine=` 값 확인 필요.
+
 ## 374차 (374cha, Claude, openpilot 1.0 수정 3건 이식) — 코드 반영, 기기·실차 검증 미실시
 
 - 사용자 요청: openpilot 1.0 분석 뒤 "1,2,3번 이식". PowerShell.
