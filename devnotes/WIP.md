@@ -1,5 +1,17 @@
 # WIP
 
+## 381차 (381cha, Claude, openpilot 1.0 수정 2건 이식) — 코드 반영, 기기·실차 검증 미실시
+
+- 사용자 요청: openpilot 1.0(commaai `v1.0` 태그)에서 이식할 주행·조향 코드 분석 뒤 "이식.termux".
+- `2b09bc94a`: 조향이 꺼져 있을 때 모델의 이전 곡률을 `controlsState.curvature`로 맞춤. `modeld.py`와 `carrot_modeld.py`(구형 모델 엔진) 모두 적용. 리플레이 설정 2개에 `controlsState` 추가.
+- `41cae16be`: `locationd`의 `INPUT_INVALID_LIMIT` 2 -> 10. 연속 무효 입력 차단 시점이 약 0.1초에서 0.5초로 늦어진다(식으로 계산).
+- 1.0의 `a3cfccff8`(시나리오 테스트 갱신)은 ryu에 해당 테스트가 없어 옮기지 않음.
+- 확인(PC): 5개 파일 py_compile, cereal 필드 대입, `test_egpu_status.py`·`test_offline_python_bootstrap.py` 전후 모두 35 통과/1 실패(같은 실패).
+- `check_contracts.py`의 `modeld-mirror`는 변경 전부터 FAIL. baseline은 갱신하지 않음.
+- 하지 않은 것: modeld·locationd 실행, 리플레이, 기기·실차 검증.
+- 보류: `9ada6b94a`, `4532320fb`, `086a8a502`.
+- 코드: carrot-ryu `ac11c5a4d3c29888dc1fdaffd84a332cb90073b5`.
+
 ## 380차 (380cha, Claude, SteerActuatorDelay 값별 시뮬레이션 결과 기록) — 코드 변경 없음, 실차 검증 미실시
 
 - 사용자 요청: 조향 시뮬레이션 결과를 붙여넣고 "기록".
