@@ -100,7 +100,9 @@ MOVING_FRONT_RANGE_SOURCES = frozenset(("frontRadar", "scc"))
 # SCC-only cars (e.g. Genesis DH) get no radar object until about 70 m, while the
 # vision speed of a slower highway lead reads 10-17 km/h too fast. While vision
 # already sees the gap closing, publish the lead up to two vStd slower.
-VISION_CLOSING_BIAS_MIN_VEGO_MPS = 80.0 / 3.6
+# Fades in from 0 at 60 km/h to the full correction at 80 km/h.
+VISION_CLOSING_BIAS_MIN_VEGO_MPS = 60.0 / 3.6
+VISION_CLOSING_BIAS_FULL_VEGO_MPS = 80.0 / 3.6
 VISION_CLOSING_BIAS_MIN_PROBABILITY = 0.60
 VISION_CLOSING_BIAS_MAX_DREL_M = 110.0
 VISION_CLOSING_BIAS_START_MPS = 0.5  # closing speed where the correction starts
@@ -560,7 +562,10 @@ class DPathRadarController:
       weight = (-lead["vRel"] - VISION_CLOSING_BIAS_START_MPS) / (
         VISION_CLOSING_BIAS_FULL_MPS - VISION_CLOSING_BIAS_START_MPS
       )
-      target = min(1.0, max(0.0, weight)) * min(
+      speed_weight = (v_ego - VISION_CLOSING_BIAS_MIN_VEGO_MPS) / (
+        VISION_CLOSING_BIAS_FULL_VEGO_MPS - VISION_CLOSING_BIAS_MIN_VEGO_MPS
+      )
+      target = min(1.0, speed_weight) * min(1.0, max(0.0, weight)) * min(
         VISION_CLOSING_BIAS_MAX_MPS,
         VISION_CLOSING_BIAS_STD_GAIN * max(0.0, vision.v_std),
       )

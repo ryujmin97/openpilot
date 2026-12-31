@@ -15,6 +15,7 @@ from openpilot.selfdrive.carrot.radar_motion.coordinates import device_yaw_to_ra
 from openpilot.selfdrive.carrot.radar_motion import (
   DPathRadarController,
 )
+from openpilot.selfdrive.carrot.radar_motion.lead_handoff_log import LeadHandoffLogger
 
 
 CORNER_RADAR_FLAGS = int(
@@ -99,6 +100,7 @@ class DPathRadarD:
       front_radar_measurement_delay_s=float(CP.radarDelay),
       production_live_tracks=True,
     )
+    self.handoff_log: LeadHandoffLogger | None = LeadHandoffLogger()
     self.radar_state = log.RadarState.new_message()
     self.radar_state_valid = False
 
@@ -125,6 +127,19 @@ class DPathRadarD:
       yaw_rate_rad_s=_yaw_rate(sm["livePose"]),
       radar_to_model_time_s=model_time_s - radar_time_s,
     )
+    if self.handoff_log is not None:
+      # Record only. A logging fault must never stop radarState.
+      try:
+        leads = sm["modelV2"].leadsV3
+        v_std = leads[0].vStd if len(leads) else ()
+        self.handoff_log.update(
+          time_s, sm["carState"], output.lead_one,
+          float(v_std[0]) if len(v_std) else -1.0,
+          self.controller._vision_closing_bias_mps,
+        )
+      except Exception:
+        cloudlog.exception("lead_handoff logger disabled")
+        self.handoff_log = None
     self.radar_state.leadOne = output.lead_one or empty_lead()
     self.radar_state.leadTwo = output.lead_two or empty_lead()
     self.radar_state.leadLeft = output.lead_left or empty_lead()

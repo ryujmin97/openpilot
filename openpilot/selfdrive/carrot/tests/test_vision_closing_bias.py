@@ -42,6 +42,12 @@ def test_no_correction_outside_scope(kwargs):
   assert lead["vRel"] == kwargs.get("v_rel", -2.5)
 
 
+@pytest.mark.parametrize("kph, factor", [(60.0, 0.0), (65.0, 0.25), (70.0, 0.5), (80.0, 1.0), (110.0, 1.0)])
+def test_correction_fades_in_between_60_and_80_kph(kph, factor):
+  _, lead = run(v_ego=kph / 3.6)
+  assert lead["vRel"] == pytest.approx(-2.5 - 4.0 * factor, abs=0.05)
+
+
 def test_reset_clears_correction():
   ctl, _ = run()
   ctl._reset_vision_closing_bias()
