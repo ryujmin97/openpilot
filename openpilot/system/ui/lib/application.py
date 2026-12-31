@@ -441,41 +441,9 @@ class GuiApplication:
     self._record_first_frame_t = None
     self._ffmpeg_queue.put_nowait(mkv_header(self._width, self._height))
     self._ffmpeg_stop_event = threading.Event()
-    self._ffmpeg_thread = threading.Thread(target=self._ffmpeg_writer_thread, daemon=True)
+    self._ffmpeg_thread = threading.Thread(target=self._ffmpeg_writer_thread, daemon=True,
+                                           args=(self._ffmpeg_queue, self._ffmpeg_stop_event, self._ffmpeg_proc))
     self._ffmpeg_thread.start()
-
-  def close_ffmpeg(self):
-    if self._ffmpeg_thread is not None:
-      self._ffmpeg_stop_event.set()
-      try:
-        self._ffmpeg_queue.put(None, timeout=1.0)
-      except Exception:
-        pass
-      self._ffmpeg_thread.join(timeout=30)
-
-    if self._ffmpeg_proc is not None:
-      try:
-        if self._ffmpeg_proc.stdin:
-          try:
-            self._ffmpeg_proc.stdin.flush()
-          except Exception:
-            pass
-          self._ffmpeg_proc.stdin.close()
-        try:
-          self._ffmpeg_proc.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-          self._ffmpeg_proc.terminate()
-          self._ffmpeg_proc.wait()
-      except Exception:
-        try:
-          self._ffmpeg_proc.kill()
-        except Exception:
-          pass
-
-    self._ffmpeg_proc = None
-    self._ffmpeg_queue = None
-    self._ffmpeg_thread = None
-    self._ffmpeg_stop_event = None  
 
   @property
   def frame(self):
@@ -552,7 +520,8 @@ class GuiApplication:
         self._ffmpeg_proc = subprocess.Popen(ffmpeg_args, stdin=subprocess.PIPE)
         self._ffmpeg_queue = queue.Queue(maxsize=60)  # Buffer up to 60 frames
         self._ffmpeg_stop_event = threading.Event()
-        self._ffmpeg_thread = threading.Thread(target=self._ffmpeg_writer_thread, daemon=True)
+        self._ffmpeg_thread = threading.Thread(target=self._ffmpeg_writer_thread, daemon=True,
+                                               args=(self._ffmpeg_queue, self._ffmpeg_stop_event, self._ffmpeg_proc))
         self._ffmpeg_thread.start()
 
       # OFFSCREEN disables FPS limiting for fast offline rendering (e.g. clips)
@@ -598,18 +567,21 @@ class GuiApplication:
     print(f"{green}UI window ready in {elapsed_ms:.1f} ms{reset}")
     sys.exit(0)
 
-  def _ffmpeg_writer_thread(self):
-    """Background thread that writes frames to ffmpeg."""
+  def _ffmpeg_writer_thread(self, frames: queue.Queue, stop_event: threading.Event, proc: subprocess.Popen):
+    """Background thread that writes frames to ffmpeg.
+
+    Holds its own references: close_ffmpeg() clears the attributes while queued frames are still being written.
+    """
     while True:
       try:
-        data = self._ffmpeg_queue.get(timeout=1.0)
+        data = frames.get(timeout=1.0)
         if data is None:  # Sentinel to stop
           break
         # A tuple is (container prefix, frame); written separately to avoid copying the frame.
         for chunk in data if isinstance(data, tuple) else (data,):
-          self._ffmpeg_proc.stdin.write(chunk)
+          proc.stdin.write(chunk)
       except queue.Empty:
-        if self._ffmpeg_stop_event.is_set():
+        if stop_event.is_set():
           break
         continue
       except Exception:
@@ -783,10 +755,14 @@ class GuiApplication:
         ev.set()
       if th is not None and q is not None:
         try:
-          q.put_nowait(None)
-        except Exception:
+          q.put(None, timeout=1.0)  # the queue is often full while the encoder lags
+        except queue.Full:
           pass
         th.join(timeout=30)
+        if th.is_alive() and proc is not None:
+          # ffmpeg stopped reading. Kill it so the blocked write returns, or closing stdin waits on that write.
+          proc.kill()
+          th.join(timeout=5)
     except Exception:
       pass
 
