@@ -1,5 +1,16 @@
 # WIP
 
+## 377차 (377cha, Claude, 비전 보정 60~80 km/h 점증 + 파란→빨간 전환 기록) — 코드 반영, 기기·실차 검증 미실시
+
+- 사용자 요청: 앞차가 파란 박스에서 빨간 박스로 바뀔 때 감속 충격. 로그 감지·수집 코드 문의 후, 80 km/h 조건을 빼는 대신 60~80 km/h에서 보정이 점차 늘게 하는 안 선택.
+- 보정: `radar_motion/controller.py`. 시작 속도 80 -> 60 km/h, 60에서 0%, 80 이상 100%. 80 이상 거동은 이전과 같다.
+- 기록: 새 `radar_motion/lead_handoff_log.py`, `radard_dpath.py`에서 호출. 비전 -> 레이더 전환마다 3초 뒤 `lead_handoff` 이벤트 1건(logMessage, rlog에만 있고 qlog에는 없음). 자차 30 km/h 이상. 제어에는 영향 없음, 예외가 나면 기록만 끈다.
+- 필드: visionSeconds, visionDRel/VLead/Prob/VStd, bias, biasMax, radarDRel/VLead, vEgo, aEgoMinBefore/AtHandoff/MinAfter, jerkMinAfter, brake, gas. visionVLead는 보정 후 값(보정 전 = visionVLead + bias). jerk는 0.5초 차분.
+- 검증: 지정한 radar 관련 테스트 676 통과, 오류 22건은 수정 전과 동일(수정 전 668 통과). 실제 `DPathRadarD.update`에 합성 메시지를 넣어 이벤트 1건 확인.
+- 한계: 60~80 km/h 비전 속도 과대평가는 로그로 확인하지 않았다(사용자 선택으로 먼저 적용). 실차 검증 미실시.
+- 남은 일: 실주행 rlog에서 `lead_handoff` 확인, 여러 rlog를 모아 정리하는 toolkit 스크립트는 아직 없음.
+- 코드: carrot-ryu `06cef7e461d8d1d9168b7308d7f444c7d51fb44d`.
+
 ## 376차 (376cha, Claude, 로그탭 선택 다운로드·전송 막대, tmux 자동 전송 끔) — 코드 반영, 기기·실차 검증 미실시
 
 - 사용자 요청: 로그탭에서 로그·영상을 선택하면 `다운로드`, `전송` 버튼을 간편하게 보이게(다운로드는 PC·폰으로, 전송은 Google Drive로), 수정 화면 확인. 추가 요청: "전송을 누르면 tmux 파일이 자동 전송되는데, 안되게". PowerShell.
