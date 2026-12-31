@@ -359,6 +359,28 @@ async def test_connection() -> dict[str, Any]:
     return {"ok": False, "connected": True, "error": str(e)}
 
 
+async def create_upload_folder(name: str) -> dict[str, Any]:
+  """DRIVE_FOLDER_NAME 폴더 안에 하위 폴더를 만든다. 반환: {"id", "webViewLink"}."""
+  try:
+    async with aiohttp.ClientSession(timeout=_UPLOAD_TIMEOUT) as session:
+      token = await _get_access_token(session)
+      parent_id = await _ensure_folder(session, token)
+      async with session.post(
+        DRIVE_FILES_URL,
+        params={"fields": "id,webViewLink"},
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json={"name": name, "mimeType": "application/vnd.google-apps.folder", "parents": [parent_id]},
+        timeout=_HANDSHAKE_TIMEOUT,
+      ) as resp:
+        data = await _read_json_safe(resp)
+        if resp.status not in (200, 201):
+          raise RuntimeError(data.get("error", {}).get("message", str(data)))
+        return data
+  except (TimeoutError, aiohttp.ClientError) as e:
+    msg = str(e) or type(e).__name__
+    raise RuntimeError(f"Drive 폴더 생성 실패(네트워크/타임아웃): {msg}") from None
+
+
 UPLOAD_JOB_KEEP_COUNT = 12
 _upload_jobs: dict[str, dict[str, Any]] = {}
 
@@ -451,8 +473,9 @@ async def upload_file_resumable(
   filename: str,
   job: dict[str, Any] | None = None,
   progress_cb: Callable[[int, int], None] | None = None,
+  folder_id: str | None = None,
 ) -> dict[str, Any]:
-  """업로드. `job`은 이 모듈 자체의 job 레지스트리(create_job/get_job, /api/gdrive/job
+  """업로드. `folder_id`를 주지 않으면 DRIVE_FOLDER_NAME 폴더에 올린다. `job`은 이 모듈 자체의 job 레지스트리(create_job/get_job, /api/gdrive/job
 
   폴링용)에 진행률을 기록하고 싶을 때만 넘긴다. `progress_cb(sent, total)`은 호출자가
   자체 진행률/취소 체계(예: dashcam upload_jobs.py)를 갖고 있을 때 그쪽으로 바이트
@@ -468,10 +491,10 @@ async def upload_file_resumable(
   try:
     async with aiohttp.ClientSession(timeout=_UPLOAD_TIMEOUT) as session:
       token = await _get_access_token(session)
-      folder_id = await _ensure_folder(session, token)
+      parent_id = folder_id or await _ensure_folder(session, token)
 
       set_job_message(job, "업로드 세션 여는 중...")
-      metadata = {"name": filename, "parents": [folder_id]}
+      metadata = {"name": filename, "parents": [parent_id]}
       async with session.post(
         DRIVE_UPLOAD_URL,
         params={"uploadType": "resumable", "fields": "id,name,webViewLink,size"},
