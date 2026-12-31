@@ -2,6 +2,10 @@
 
 재사용 가능한 분석/검증 스크립트 목록
 
+## steer_lag/ -- 조향 지연·추종 지표 (382차)
+
+`extract.py <schema_dir> <segs_dir> <out.pkl>`: `segs_dir/*/rlog.zst`에서 carState/controlsState(torqueState)/liveDelay/liveTorqueParameters와 initData의 조향 설정만 뽑는다. `analyze.py <out.pkl>`: 세그먼트별 목표-실제 횡가속 지연, 비교 시점을 늦춘 RMS, 직선 고주파 성분, 커브별 최고값 비를 출력한다. 의존: pycapnp, zstandard, numpy, pandas. schema_dir는 `openpilot/cereal/*.capnp`, `cereal/include/`, `car.capnp`를 한 폴더에 모은 것. SAD 값 비교용. 로그 분석만이며 실차 검증 아님.
+
 ## closed_loop_real_mpc/ -- 실제 플래너 폐루프 재생 (371차)
 
 `sim.py <보정 0|1> <폐루프 0|1> <t_start> <t_end>`, `r.py`(로그 로더, 안의 경로를 수정해 사용). PC에서 `pip install comma-deps-acados==0.2.2.post103 cython pyserial pyzmq`, 저장소 사본에서 long_mpc.py 생성 후 gcc·cython 빌드, params_pyx·swaglog·msgq ipc_pyx는 스텁이 필요하다. SCC 첫 검출 68.7 m 상수는 로그에 맞게 바꾼다. 실차 검증 아님.

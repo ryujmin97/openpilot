@@ -1,5 +1,8 @@
 # Toolkit CHANGELOG
 
+## 2027-01-01 (382차)
+- `steer_lag/extract.py`, `steer_lag/analyze.py` 신규: 조향 지연·추종 지표(README 참고).
+
 ## 2026-12-29 (371차)
 - `closed_loop_real_mpc/` 신규: 실제 radar 컨트롤러·플래너·acados MPC 폐루프 재생.
 
