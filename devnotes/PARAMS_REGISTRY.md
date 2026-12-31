@@ -1,5 +1,9 @@
 # PARAMS REGISTRY
 
+## SteerActuatorDelay 시험값 (380차, 2026-12-31)
+
+- 시뮬레이션 비교 결과(사용자가 붙여넣은 글, 재검증 없음): 다음 시험값 40 권장, 되돌릴 값 30. 40 적용·실차 확인 여부는 미확인. 표와 한계는 WIP.md `380차`.
+
 ## 현재 설정 스냅샷 (367차, 2026-12-29 두 번째)
 
 - 파일: devnotes/params_snapshots/2026-12-29_params_backup-2.json
