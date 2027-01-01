@@ -19,6 +19,7 @@ from ...services.params import HAS_PARAMS, Params
 from . import upload
 from .catalog import segment_file_summary
 from .paths import route_name, segment_dir, segment_index
+from .rlog_split import split_rlog
 
 
 UPLOAD_JOB_KEEP_COUNT = 12
@@ -363,7 +364,8 @@ def start_job(job: dict[str, Any]) -> asyncio.Task:
 async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = None) -> dict[str, Any]:
   """세그먼트마다 zip(qcamera/rlog)을 따로 만들어 Google Drive에 업로드한다.
 
-  2개 이상 선택하면 날짜_시간 이름의 하위 폴더를 만들어 그 안에 올린다.
+  60초 rlog는 30초씩 나눠 zip 2개(part1에 qcamera 포함)로 올린다.
+  zip이 2개 이상이면 날짜_시간 이름의 하위 폴더를 만들어 그 안에 올린다.
   성공/실패는 세그먼트 단위다. 한 세그먼트가 실패해도 나머지는 계속 올리고,
   취소하면 이미 올라간 zip은 Drive에 남는다.
   """
@@ -480,15 +482,23 @@ async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = 
 
   folder_id = None
   folder_link = ""
-  if total > 1:
+
+  async def ensure_folder() -> None:
+    nonlocal folder_id, folder_link
+    if folder_id:
+      return
     folder = await gdrive_upload.create_upload_folder(timestamp)
-    folder_id = str(folder.get("id") or "")
-    if not folder_id:
+    new_id = str(folder.get("id") or "")
+    if not new_id:
       raise RuntimeError("Drive 폴더를 만들지 못했습니다")
+    folder_id = new_id
     folder_link = str(folder.get("webViewLink") or "")
     if job:
       job["remote_base_path"] = folder_link
       job["upload_meta"] = meta
+
+  if total > 1:
+    await ensure_folder()
 
   if job:
     progress(
@@ -535,34 +545,63 @@ async def run_upload_segments(segments: list[str], job: dict[str, Any] | None = 
     if not files:
       raise RuntimeError("qcamera/rlog를 찾지 못했습니다")
     seg_bytes = sum(max(0, int(item.get("size") or 0)) for item in files)
-    zip_filename = f"{storage_label}_{timestamp}_{segment}.zip"
     tmp_dir = tempfile.mkdtemp(prefix="carrot_dashcam_", dir=DASHCAM_UPLOAD_TMP_DIR)
-    zip_path = os.path.join(tmp_dir, zip_filename)
 
-    def build_zip() -> None:
+    def build_zips() -> list[tuple[str, str]]:
       # ZIP_STORED (무압축): qcamera와 rlog는 이미 압축돼 있어 콤마 기기 CPU를 아낀다.
       seg_dir = segment_dir(segment)
-      with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
-        for item in files:
-          name = str(item["name"])
-          zf.write(os.path.join(seg_dir, name), arcname=f"{segment}/{name}")
+      sources = [(str(item["name"]), os.path.join(seg_dir, str(item["name"]))) for item in files]
+      parts = [sources]
+      rlog = next((item for item in files if item.get("kind") == "rlog"), None)
+      if rlog is not None:
+        try:
+          halves = split_rlog(os.path.join(seg_dir, str(rlog["name"])), tmp_dir)
+        except Exception as exc:
+          halves = None
+          if job:
+            append(job, f"{segment}: rlog split failed, uploading whole file ({exc})")
+        if halves:
+          others = [source for source in sources if source[0] != rlog["name"]]
+          parts = [others + [("rlog_1.zst", halves[0])], [("rlog_2.zst", halves[1])]]
 
-    def on_upload_progress(sent: int, size: int) -> None:
-      # gdrive_upload calls this synchronously from inside its chunk loop;
-      # raising here (e.g. via ensure_not_canceled) aborts the upload in place.
-      ensure_not_canceled(job)
-      ratio = (sent / size) if size > 0 else 0.0
-      report_bytes(done_bytes + round(seg_bytes * min(1.0, ratio)))
+      zips = []
+      for number, members in enumerate(parts, 1):
+        suffix = f"_part{number}" if len(parts) > 1 else ""
+        zip_filename = f"{storage_label}_{timestamp}_{segment}{suffix}.zip"
+        zip_path = os.path.join(tmp_dir, zip_filename)
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as zf:
+          for name, path in members:
+            zf.write(path, arcname=f"{segment}/{name}")
+        zips.append((zip_path, zip_filename))
+      return zips
 
     try:
-      await asyncio.to_thread(build_zip)
+      zips = await asyncio.to_thread(build_zips)
       ensure_not_canceled(job)
-      drive_result = await gdrive_upload.upload_file_resumable(
-        zip_path, zip_filename, progress_cb=on_upload_progress, folder_id=folder_id,
-      )
-      if not drive_result.get("id"):
-        raise RuntimeError("Drive가 파일 ID를 돌려주지 않았습니다")
-      return drive_result
+      if len(zips) > 1:
+        await ensure_folder()
+      zip_total = sum(os.path.getsize(path) for path, _ in zips) or 1
+      zip_done = 0
+      uploaded: list[dict[str, Any]] = []
+      for zip_path, zip_filename in zips:
+        ensure_not_canceled(job)
+        zip_size = os.path.getsize(zip_path)
+
+        def on_upload_progress(sent: int, size: int, offset: int = zip_done, length: int = zip_size) -> None:
+          # gdrive_upload calls this synchronously from inside its chunk loop;
+          # raising here (e.g. via ensure_not_canceled) aborts the upload in place.
+          ensure_not_canceled(job)
+          ratio = min(1.0, sent / size) if size > 0 else 0.0
+          report_bytes(done_bytes + round(seg_bytes * (offset + length * ratio) / zip_total))
+
+        drive_result = await gdrive_upload.upload_file_resumable(
+          zip_path, zip_filename, progress_cb=on_upload_progress, folder_id=folder_id,
+        )
+        if not drive_result.get("id"):
+          raise RuntimeError("Drive가 파일 ID를 돌려주지 않았습니다")
+        uploaded.append(drive_result)
+        zip_done += zip_size
+      return uploaded[0]
     finally:
       done_bytes += seg_bytes
       shutil.rmtree(tmp_dir, ignore_errors=True)

@@ -2,8 +2,11 @@ import asyncio
 import zipfile
 
 import pytest
+import zstandard as zstd
 
+from openpilot.cereal import log
 from openpilot.selfdrive.carrot.server.features.dashcam import upload_jobs as jobs
+from openpilot.selfdrive.carrot.server.features.dashcam.rlog_split import split_rlog
 
 SEGMENTS = ["00000001--abc--0", "00000001--abc--1", "00000001--abc--2"]
 
@@ -79,3 +82,49 @@ def test_cancel_reports_uploaded_segments(drive):
   assert job["status"] == "canceled"
   assert job["result"]["uploaded"] == 1 and job["result"]["total"] == 3
   assert job["result"]["remoteBasePath"] == "https://drive/dir1"
+
+
+def write_rlog(path, seconds, car_params_at=(1,)):
+  def message(second, which):
+    event = log.Event.new_message(logMonoTime=int((1000 + second) * 1e9))
+    event.init(which)
+    return event.to_bytes()
+
+  data = [message(-600, "initData"), message(0, "sentinel")]
+  for second in range(1, seconds):
+    data.append(message(second, "carState"))
+    if second in car_params_at:
+      data.append(message(second, "carParams"))
+  path.write_bytes(zstd.ZstdCompressor().compress(b"".join(data)))
+
+
+def read_rlog(path):
+  with open(path, "rb") as f:
+    data = zstd.ZstdDecompressor().stream_reader(f).read()
+  return [(e.which(), e.logMonoTime / 1e9 - 1000) for e in log.Event.read_multiple_bytes(data)]
+
+
+def test_split_rlog_at_30_seconds(tmp_path):
+  write_rlog(tmp_path / "rlog.zst", 60)
+  first, second = [read_rlog(p) for p in split_rlog(str(tmp_path / "rlog.zst"), str(tmp_path))]
+  assert [t for w, t in first if w == "carState"] == list(range(1, 30))
+  assert [t for w, t in second if w == "carState"] == list(range(30, 60))
+  assert [w for w, _ in second[:2]] == ["initData", "carParams"]
+
+
+def test_short_or_broken_rlog_is_not_split(tmp_path):
+  write_rlog(tmp_path / "rlog.zst", 20)
+  assert split_rlog(str(tmp_path / "rlog.zst"), str(tmp_path)) is None
+  (tmp_path / "bad").write_bytes(b"r" * 10)
+  with pytest.raises(Exception):
+    split_rlog(str(tmp_path / "bad"), str(tmp_path))
+
+
+def test_one_segment_becomes_two_zips_in_a_folder(drive, tmp_path):
+  write_rlog(tmp_path / SEGMENTS[0] / "rlog.zst", 60)
+  result = asyncio.run(jobs.run_upload_segments(SEGMENTS[:1]))
+  assert result["ok"] and len(drive["folders"]) == 1
+  assert [u[0].rsplit("_", 1)[1] for u in drive["uploads"]] == ["part1.zip", "part2.zip"]
+  assert [u[2] for u in drive["uploads"]] == [[f"{SEGMENTS[0]}/rlog_{n}.zst"] for n in (1, 2)]
+  assert result["remoteBasePath"] == "https://drive/dir1"
+  assert list(drive["tmp"].iterdir()) == []
