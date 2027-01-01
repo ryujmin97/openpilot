@@ -1,5 +1,15 @@
 # WIP
 
+## 384차 (384cha, Claude, 로그 Drive 전송 rlog 30초 분할) — 코드 변경 있음, 기기·실차 검증 미실시
+
+- 사용자 요청: 녹화는 60초 그대로, 전송할 때 rlog를 30초씩 나눠 zip 2개로 올린다.
+- carrot-ryu `89e69879d60eec6825ed657159a2e25fa72456c6` (부모 `0d5c2bc`): 새 `rlog_split.py`, `upload_jobs.py`가 세그먼트마다 `..._part1.zip`(qcamera + `rlog_1.zst`)과 `..._part2.zip`(`rlog_2.zst`)을 올린다. 녹화 파일은 바꾸지 않는다.
+- 뒤 파일 앞에는 `initData`를, `carParams`가 없으면 그것도 붙인다. 30초 이하 세그먼트나 분할 실패는 기존처럼 rlog 전체를 zip 1개로 올린다.
+- zip이 2개이므로 세그먼트 1개만 선택해도 날짜시간 폴더가 생긴다. part2 업로드가 실패하면 그 세그먼트는 실패로 표시되고 part1은 Drive에 남는다.
+- 분석 때: 두 zip을 받아 `rlog_1.zst`, `rlog_2.zst`를 순서대로 읽는다. toolkit 스크립트는 `*/rlog.zst`를 찾으므로 합치거나 이름을 바꿔야 한다.
+- 검증: PC에서 분할·업로드 테스트 9개 통과(네이티브 모듈 모의, Drive 모의). 43MB 합성 로그 분할 약 1.4초(PC). `test_web_upload.py`·`test_dashcam_read_state.py` 25 통과, 1 실패(`test_carrot_man_sends_diagnostics...`, 383차 계속에서 수정 전에도 실패). 실제 rlog, 실제 Drive, 기기 확인은 하지 않았다.
+- 남은 일: 기기에서 1개·2개 전송해 part1/part2 크기(10MB 이하)와 Drive 내려받기 확인. 문제 시 해당 커밋 git revert.
+
 ## 383차 계속 (383cha, Claude, 로그 Drive 전송 세그먼트별 분리 2/2) — 코드 변경 있음, 기기·실차 검증 미실시
 
 - 1차(`9f414ed`)는 사용자 실행(`DONE:`) 뒤 GitHub에서 부모 `ac11c5a`, 2개 파일 +26/-3, +72를 확인했다.
